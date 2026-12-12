@@ -1,0 +1,68 @@
+# Guia de instalação — Monitor de RI no WhatsApp
+
+São cerca de 30 minutos, feitos uma única vez. Você vai criar 4 contas gratuitas (GitHub, CallMeBot, Anthropic e healthchecks.io) e copiar algumas chaves para o GitHub.
+
+> **Importante:** as chaves e o seu número de telefone ficam **só** nos "Secrets" do GitHub, que ninguém mais consegue ver. Nunca os coloque em arquivos do projeto.
+
+## 1. Ativar o CallMeBot (WhatsApp)
+
+1. Abra https://www.callmebot.com/blog/free-api-whatsapp-messages/ e veja o **número atual do bot** (ele muda de tempos em tempos).
+2. Salve esse número nos contatos do celular.
+3. Mande para ele, pelo WhatsApp, a mensagem que a página indica (algo como `I allow callmebot to send me messages`).
+4. Você recebe de volta uma **apikey** (um número). Anote.
+5. Anote também o seu número no formato internacional, sem `+` nem espaços: `5511999999999`.
+
+## 2. Chave da API da Anthropic (resumos por IA)
+
+1. Crie uma conta em https://console.anthropic.com e adicione um crédito pequeno (cada resumo custa centavos).
+2. Em **API Keys → Create Key**, copie a chave (começa com `sk-ant-`).
+
+## 3. Monitoramento por e-mail (healthchecks.io)
+
+Serve para você receber um e-mail se o monitor parar de funcionar.
+
+1. Crie uma conta em https://healthchecks.io.
+2. Crie um "check" com **Period = 10 minutes** e **Grace = 1 hour**.
+3. Copie a **ping URL** (algo como `https://hc-ping.com/…`).
+
+## 4. GitHub
+
+1. Crie uma conta em https://github.com, se ainda não tiver.
+2. Crie um repositório **público** chamado `monitor-ri` (botão **New**). Não marque nenhuma opção de README.
+3. Me avise quando terminar: eu envio o código para lá.
+4. No repositório, vá em **Settings → Secrets and variables → Actions → New repository secret** e crie um secret por linha:
+
+| Nome | Valor |
+|---|---|
+| `TICKERS` | suas empresas, separadas por vírgula, ex.: `PETR4,VALE3,ITUB4` |
+| `CALLMEBOT_PHONE` | seu número, ex.: `5511999999999` |
+| `CALLMEBOT_APIKEY` | a apikey do passo 1 |
+| `ANTHROPIC_API_KEY` | a chave do passo 2 |
+| `STATE_SALT` | um texto aleatório longo, ex.: o resultado de `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `HEALTHCHECK_URL` | a ping URL do passo 3 |
+
+Opcional: `DOC_TYPES` muda os tipos acompanhados. O padrão é `Fato Relevante,Comunicado ao Mercado,Aviso aos Acionistas`.
+
+5. Confira se os e-mails de falha estão ativos: clique no seu avatar → **Settings → Notifications → Actions** e marque o envio de e-mail quando um workflow falhar.
+
+## 5. Ligar o monitor
+
+1. No repositório, abra a aba **Actions** e clique em **I understand my workflows, go ahead and enable them**, se essa mensagem aparecer.
+2. Clique em **monitor → Run workflow**.
+3. Em menos de 1 minuto deve chegar no seu WhatsApp: *"🔔 Monitor RI iniciado. Acompanhando N empresa(s)…"*.
+
+A partir daí ele roda sozinho a cada ~10 minutos, mesmo com o seu PC desligado.
+
+## Como mudar a lista de empresas
+
+**Settings → Secrets and variables → Actions → `TICKERS` → Update**, e escreva a nova lista, por exemplo `PETR4,VALE3,ITUB4,WEGE3`. Vale a partir da próxima execução.
+
+- Use os tickers da B3 (`PETR4`, `TAEE11` etc.).
+- FIIs, ETFs e BDRs não são monitorados. Se você colocar um, recebe um aviso.
+
+## O que você vai receber
+
+- **Um comunicado novo:** empresa, tipo, título, horário, um resumo em tópicos e o link do documento original. Confira sempre o original antes de operar: o resumo é automático e pode errar algum detalhe.
+- **Todo dia, de manhã (a partir das 8h):** `✅ Monitor RI ativo · N documento(s)…`. Se essa mensagem não chegar, algo está errado.
+- **Se a CVM ficar fora do ar por ~1h:** um aviso, e outro quando ela voltar.
+- **Se o monitor parar de rodar:** um e-mail do healthchecks.io.

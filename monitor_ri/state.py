@@ -14,6 +14,7 @@ class State:
     last_heartbeat_date: str | None = None
     sent_since_heartbeat: int = 0
     warned_unknown: list[str] = field(default_factory=list)
+    initialized: bool = False
 
 
 def doc_key(value: str, salt: str) -> str:

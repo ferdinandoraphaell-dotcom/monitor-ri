@@ -189,3 +189,76 @@ def test_logs_silenciosos(tmp_path, capsys):
 def test_config_invalida_retorna_2(capsys):
     assert main({"TICKERS": "PETR4"}) == 2
     assert "ANTHROPIC_API_KEY" in capsys.readouterr().out
+
+
+# --- correções da revisão final ---
+
+class ExplodingSender(FakeSender):
+    """Envia N mensagens e então simula o job sendo morto."""
+    def __init__(self, ok):
+        super().__init__()
+        self.ok = ok
+
+    def send(self, text):
+        if len(self.sent) >= self.ok:
+            raise KeyboardInterrupt
+        self.sent.append(text)
+
+
+def test_execucao_interrompida_nao_reenvia_os_ja_enviados(tmp_path):
+    import pytest
+    c = cfg(tmp_path)
+    run(c, FakeCvm(), FakeSender())
+    with pytest.raises(KeyboardInterrupt):
+        run(c, FakeCvm(docs3()), ExplodingSender(ok=2), now=T0 + timedelta(minutes=10))
+    s = FakeSender()
+    run(c, FakeCvm(docs3()), s, now=T0 + timedelta(minutes=20))
+    assert [m.splitlines()[1] for m in s.sent] == ["Doc 2"]
+
+
+def test_orcamento_de_tempo_deixa_resto_para_depois(tmp_path):
+    c = cfg(tmp_path)
+    run(c, FakeCvm(), FakeSender())
+    t = iter([0, 0, 400, 400, 400, 400])  # início, 1º doc ok, depois estoura o orçamento
+    s = FakeSender()
+    run_once(c, FakeCvm(docs3()), FakeSummarizer(), s, T0, sleep=lambda x: None, clock=lambda: next(t))
+    assert [m.splitlines()[1] for m in s.sent] == ["Doc 0"]
+    s2 = FakeSender()
+    run(c, FakeCvm(docs3()), s2, now=T0 + timedelta(minutes=10))
+    assert [m.splitlines()[1] for m in s2.sent] == ["Doc 1", "Doc 2"]
+
+
+def test_falha_de_envio_persistente_desiste_apos_3_tentativas(tmp_path):
+    c = cfg(tmp_path)
+    run(c, FakeCvm(), FakeSender())
+    for i in range(3):
+        run(c, FakeCvm([doc()]), FakeSender(fail_containing="Aprovação"), now=T0 + timedelta(minutes=10 * (i + 1)))
+    s = FakeSender()
+    run(c, FakeCvm([doc()]), s, now=T0 + timedelta(minutes=40))
+    assert s.sent == []
+
+
+def test_log_e_constante(tmp_path, capsys):
+    env = {"TICKERS": "PETR4", "ANTHROPIC_API_KEY": "k", "CALLMEBOT_PHONE": "55", "CALLMEBOT_APIKEY": "a",
+           "STATE_SALT": "sal", "STATE_PATH": str(tmp_path / "state.json")}
+    main(env, make_deps=lambda c: (FakeCvm(), FakeSummarizer(), FakeSender()), now=T0)
+    main(env, make_deps=lambda c: (FakeCvm([doc()]), FakeSummarizer(), FakeSender()), now=T0)
+    assert capsys.readouterr().out.splitlines() == ["execução concluída", "execução concluída"]
+
+
+def test_erro_inesperado_imprime_so_o_tipo(tmp_path, capsys):
+    class Boom(FakeCvm):
+        def list_documents(self, *a, **k):
+            raise ValueError("PETR4 segredo https://x")
+    env = {"TICKERS": "PETR4", "ANTHROPIC_API_KEY": "k", "CALLMEBOT_PHONE": "55", "CALLMEBOT_APIKEY": "a",
+           "STATE_SALT": "sal", "STATE_PATH": str(tmp_path / "state.json")}
+    assert main(env, make_deps=lambda c: (Boom(), FakeSummarizer(), FakeSender()), now=T0) == 1
+    out = capsys.readouterr()
+    assert "ValueError" in out.out and "segredo" not in out.out + out.err
+
+
+def test_cliente_anthropic_com_timeout_curto():
+    from monitor_ri.__main__ import _real_deps
+    _, summarizer, _ = _real_deps(cfg("."))
+    client = summarizer._client
+    assert client.timeout == 60 and client.max_retries == 1

@@ -4,6 +4,7 @@ from .models import Document
 
 MODEL = "claude-haiku-5-5"
 MAX_PDF_BYTES = 30 * 1024 * 1024
+MAX_TOKENS = 4000
 PROMPT = (
     'Este é um documento que a companhia {name} ({label}) entregou à CVM, do tipo "{doc_type}", '
     'com o título "{title}".\n'
@@ -27,13 +28,16 @@ class Summarizer:
         try:
             resp = self._client.messages.create(
                 model=MODEL,
-                max_tokens=500,
+                max_tokens=MAX_TOKENS,
+                output_config={"effort": "low"},
                 messages=[{"role": "user", "content": [
                     {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
                                                     "data": base64.b64encode(pdf).decode()}},
                     {"type": "text", "text": prompt},
                 ]}],
             )
+            if getattr(resp, "stop_reason", None) != "end_turn":
+                return None
             text = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
         except Exception:  # noqa: BLE001 — qualquer falha da IA vira "resumo indisponível"
             return None

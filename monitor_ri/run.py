@@ -14,6 +14,8 @@ FAILURE_ALERT_AT = 6
 HEARTBEAT_HOUR = 8
 WINDOW = timedelta(hours=24)
 SEND_PAUSE_S = 5.0
+TIME_BUDGET_S = 360  # job tem 9 min; documentos que não couberem ficam para a próxima execução
+MAX_SEND_ATTEMPTS = 3
 
 
 def _try_send(sender: Sender, text: str) -> bool:
@@ -25,7 +27,9 @@ def _try_send(sender: Sender, text: str) -> bool:
 
 
 def run_once(cfg: Config, cvm, summarizer, sender: Sender, now: datetime,
-             ping: Callable[[], None] = lambda: None, sleep: Callable[[float], None] = time.sleep) -> dict[str, int]:
+             ping: Callable[[], None] = lambda: None, sleep: Callable[[float], None] = time.sleep,
+             clock: Callable[[], float] = time.monotonic) -> dict[str, int]:
+    started = clock()
     stats = {"novos": 0, "enviados": 0, "falhas_envio": 0, "desconhecidos": 0, "fonte_ok": 0}
     state = load_state(cfg.state_path) or State()
     salt = cfg.state_salt
@@ -67,6 +71,8 @@ def run_once(cfg: Config, cvm, summarizer, sender: Sender, now: datetime,
         key = doc_key(d.doc_id, salt)
         if is_seen(state, key):
             continue
+        if clock() - started > TIME_BUDGET_S:
+            break
         stats["novos"] += 1
         try:
             summary = summarizer.summarize(cvm.download_pdf(d), d)
@@ -77,10 +83,16 @@ def run_once(cfg: Config, cvm, summarizer, sender: Sender, now: datetime,
         first_send = False
         if _try_send(sender, format_document(d, summary)):
             add_seen(state, key)
+            state.attempts.pop(key, None)
             state.sent_since_heartbeat += 1
             stats["enviados"] += 1
         else:
             stats["falhas_envio"] += 1
+            state.attempts[key] = state.attempts.get(key, 0) + 1
+            if state.attempts[key] >= MAX_SEND_ATTEMPTS:  # evita repetir a mesma mensagem por 24h
+                add_seen(state, key)
+                state.attempts.pop(key, None)
+        save_state(cfg.state_path, state)  # se o job for morto, o que já saiu não sai de novo
 
     local = now.astimezone(TZ)
     if local.hour >= HEARTBEAT_HOUR and state.last_heartbeat_date != today:

@@ -50,9 +50,14 @@ class CvmClient:
             r = self._session.get(B3_URL + q, timeout=self._timeout)
             r.raise_for_status()
             results = r.json().get("results") or []
-        except (requests.RequestException, ValueError, AttributeError) as e:
+            match = next((x for x in results
+                          if isinstance(x, dict) and str(x.get("issuingCompany") or "").upper() == root), None)
+            if match is not None:
+                match = {"companyName": str(match.get("companyName") or "").strip(),
+                         "codeCVM": _digits(str(match["codeCVM"]))}
+        except (requests.RequestException, ValueError, AttributeError, KeyError, TypeError) as e:
             raise SourceError(f"falha ao consultar a B3 ({type(e).__name__})") from None
-        return next((x for x in results if x.get("issuingCompany", "").upper() == root), None)
+        return match
 
     def resolve_tickers(self, tickers: list[str]) -> tuple[list[Company], list[str]]:
         by_root: dict[str, tuple[dict | None, list[str]]] = {}
@@ -66,8 +71,7 @@ class CvmClient:
             if info is None:
                 unknown.extend(ts)
             else:
-                companies.append(Company(tickers=tuple(ts), name=info.get("companyName", "").strip(),
-                                         cvm_code=_digits(str(info["codeCVM"]))))
+                companies.append(Company(tickers=tuple(ts), name=info["companyName"], cvm_code=info["codeCVM"]))
         return companies, unknown
 
     def list_documents(self, companies: list[Company], doc_types: list[str], since: datetime,
@@ -83,15 +87,21 @@ class CvmClient:
             r = self._session.post(RAD_URL, json=body, timeout=self._timeout)
             r.raise_for_status()
             d = r.json()["d"]
+            if not isinstance(d, dict):
+                raise TypeError("campo d ausente")
+            if d.get("temErro") or d.get("expirouSessao"):
+                raise SourceError("a CVM retornou erro na consulta")
+            dados = str(d.get("dados") or "")
         except (requests.RequestException, ValueError, KeyError, TypeError) as e:
             raise SourceError(f"falha ao consultar a CVM ({type(e).__name__})") from None
-        if d.get("temErro") or d.get("expirouSessao"):
-            raise SourceError("a CVM retornou erro na consulta")
         by_code = {c.cvm_code: c for c in companies}
         wanted = {_norm(t) for t in doc_types}
         docs: dict[str, Document] = {}
-        for rec in (d.get("dados") or "").split("&*"):
-            doc = self._parse(rec, by_code, wanted)
+        for rec in dados.split("&*"):
+            try:
+                doc = self._parse(rec, by_code, wanted)
+            except (ValueError, IndexError):  # registro malformado: ignora só ele
+                continue
             if doc and doc.published_at >= since:
                 docs.setdefault(doc.doc_id, doc)
         return sorted(docs.values(), key=lambda x: (x.published_at, x.doc_id))

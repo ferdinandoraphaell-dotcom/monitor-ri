@@ -15,6 +15,7 @@ class State:
     sent_since_heartbeat: int = 0
     warned_unknown: list[str] = field(default_factory=list)
     initialized: bool = False
+    attempts: dict[str, int] = field(default_factory=dict)
 
 
 def doc_key(value: str, salt: str) -> str:
@@ -33,6 +34,8 @@ def add_seen(state: State, key: str) -> None:
 def prune(state: State, keep: int = 5000) -> None:
     if len(state.seen) > keep:
         state.seen = state.seen[-keep:]
+    seen = set(state.seen)
+    state.attempts = {k: v for k, v in state.attempts.items() if k not in seen}
 
 
 def load_state(path: Path) -> State | None:

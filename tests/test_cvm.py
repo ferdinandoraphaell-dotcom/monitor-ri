@@ -127,3 +127,30 @@ def test_filtro_ignora_acento(cvm_mock):
     petr = company(("PETR4",), "PETROLEO BRASILEIRO S.A. PETROBRAS", "9512")
     docs = CvmClient().list_documents([petr], ["Comunicacao sobre demandas societarias"], since=SINCE, until=UNTIL)
     assert [d.doc_id for d in docs] == ["1600251"]
+
+
+@responses.activate
+def test_b3_campo_nulo_nao_quebra():
+    responses.get(re.compile(re.escape(B3_URL) + ".*"),
+                  json={"results": [{"issuingCompany": None, "codeCVM": "1"}, {"issuingCompany": "PETR"}]})
+    with pytest.raises(SourceError):
+        CvmClient().resolve_tickers(["PETR4"])
+
+
+@responses.activate
+def test_resposta_cvm_d_nulo_vira_sourceerror():
+    responses.post(RAD_URL, json={"d": None})
+    with pytest.raises(SourceError):
+        CvmClient().list_documents([B3SA], DEFAULT_DOC_TYPES, since=SINCE, until=UNTIL)
+
+
+@responses.activate
+def test_registro_com_data_invalida_e_ignorado():
+    good = (FIX / "lista_raw.json").read_text(encoding="utf-8")
+    data = json.loads(good)
+    recs = data["d"]["dados"].split("&*")
+    bad = [r.replace("11/12/2026 09:23", "99/99/2026 99:99") for r in recs]
+    data["d"]["dados"] = "&*".join(bad)
+    responses.post(RAD_URL, json=data)
+    docs = CvmClient().list_documents([B3SA], DEFAULT_DOC_TYPES, since=SINCE, until=UNTIL)
+    assert [d.doc_id for d in docs] == ["1599890"]

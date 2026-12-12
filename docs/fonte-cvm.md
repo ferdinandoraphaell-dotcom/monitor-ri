@@ -48,7 +48,7 @@ com json `{"language":"pt-br","pageNumber":1,"pageSize":120,"company":"<RAIZ>"}`
 
 ## Acesso a partir do GitHub Actions
 
-Pendente: testar no início da Task 9 (`.github/workflows/probe.yml`), quando o repositório existir.
+Confirmado em 2026-12-12: o workflow `probe.yml` (runner `ubuntu-latest`) terminou com sucesso, então CVM e B3 responderam com JSON válido a partir do GitHub. Não é preciso servidor no Brasil.
 
 ## CallMeBot
 

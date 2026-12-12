@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "monitor-ri"
+version = "0.1.0"
+description = "Avisa no WhatsApp os comunicados à CVM das empresas escolhidas."
+requires-python = ">=3.12"
+dependencies = ["requests>=2.31", "anthropic>=0.40", "tzdata"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "responses>=0.25"]
+
+[tool.setuptools]
+packages = ["monitor_ri"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

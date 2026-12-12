@@ -1,0 +1,55 @@
+# Fonte de dados — CVM (RAD/Empresas.NET) e B3
+
+Investigado em 2026-12-12, a partir de um PC no Brasil.
+
+## Lista de documentos (CVM RAD)
+
+`POST https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx/ListarDocumentos`
+Header `Content-Type: application/json; charset=utf-8`. Corpo:
+
+```json
+{"dataDe":"11/12/2026","dataAte":"12/12/2026","empresa":"","setorAtividade":"-1",
+ "categoriaEmissor":"-1","situacaoEmissor":"-1","tipoParticipante":"1,2","dataReferencia":"",
+ "categoria":"IPE_-1_-1_-1","periodo":"2","horaIni":"","horaFim":"","palavraChave":"",
+ "ultimaDtRef":"false","tipoEmpresa":"0","token":"","versaoCaptcha":""}
+```
+
+- `categoria: IPE_-1_-1_-1` = todas as categorias IPE; `periodo: 2` = intervalo de datas (dd/mm/aaaa, datas inteiras).
+- Uma chamada traz **todas** as empresas do período (≈70 documentos/dia). Filtramos por código CVM no cliente: uma requisição por execução.
+- Resposta: `{"d": {"temErro": bool, "msgErro": str, "dados": str}}`. `dados` = registros separados por `&*`, campos separados por `$&`:
+
+| idx | conteúdo | exemplo |
+|----|----|----|
+| 0 | código CVM | `00951-2` |
+| 1 | nome da companhia | `PETROLEO BRASILEIRO S.A. PETROBRAS` |
+| 2 | categoria | `Fato Relevante` |
+| 3 | tipo | ` - ` |
+| 4 | assunto (com `<spanOrder>`) | |
+| 5 | data de referência | |
+| 6 | data/hora de entrega (horário de Brasília) | `<spanOrder>20261211</spanOrder> 11/12/2026 20:24` |
+| 7 | status | `Ativo` / `Inativo` (versão substituída) |
+| 8 | versão | `2` |
+| 9 | modalidade | `AP` apresentação / `RE` reapresentação |
+| 10 | HTML de ações; contém `OpenDownloadDocumentos('<seq>','<versao>','<protocolo>','IPE')` | |
+| 11 | assunto em texto puro (pode ter tabs) | |
+
+- ID único do documento: número de protocolo (cada versão tem o seu).
+- Link para o usuário: `https://www.rad.cvm.gov.br/ENET/frmExibirArquivoIPEExterno.aspx?NumeroProtocoloEntrega=<protocolo>` (200, público).
+- PDF: `https://www.rad.cvm.gov.br/ENET/frmDownloadDocumento.aspx?Tela=ext&numSequencia=<seq>&numVersao=<versao>&numProtocolo=<protocolo>&descTipo=IPE&CodigoInstituicao=1`. O content-type vem `text/html`, mas os bytes começam com `%PDF`.
+
+## Ticker → código CVM (B3)
+
+`GET https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/<base64(json)>`
+com json `{"language":"pt-br","pageNumber":1,"pageSize":120,"company":"<RAIZ>"}`, onde RAIZ = as 4 primeiras letras do ticker (PETR4 → PETR).
+
+- Resposta: `results[]` com `codeCVM` (`"9512"`), `issuingCompany` (`"PETR"`), `companyName`. A busca também casa com o nome da empresa, então escolhemos o resultado com `issuingCompany == RAIZ`.
+- Correspondência: `int(digitos("00951-2")) == int("9512")`.
+- FIIs (ex.: HGLG) não aparecem (0 resultados) e viram "desconhecidos". Units de empresas (TAEE11) são encontradas pela raiz.
+
+## Acesso a partir do GitHub Actions
+
+Pendente: testar no início da Task 9 (`.github/workflows/probe.yml`), quando o repositório existir.
+
+## CallMeBot
+
+O limite de tamanho não está documentado de forma confiável. Usamos `MAX_LEN = 1500` caracteres.

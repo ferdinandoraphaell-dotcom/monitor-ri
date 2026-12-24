@@ -53,6 +53,40 @@ Opcional: `DOC_TYPES` muda os tipos acompanhados. O padrão é `Fato Relevante,C
 
 A partir daí ele roda sozinho a cada ~10 minutos, mesmo com o seu PC desligado.
 
+## 6. Garantir a execução a cada 10 minutos (cron-job.org)
+
+O agendamento do próprio GitHub atrasa e às vezes pula execuções. O cron-job.org, gratuito, aciona o monitor na hora certa. O agendamento do GitHub continua como reserva.
+
+### Criar a chave no GitHub
+
+1. Foto do perfil → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+2. **Token name:** `acionador-monitor`. **Expiration:** 1 ano (anote a data para renovar).
+3. **Repository access:** **Only select repositories** → `monitor-ri`.
+4. **Permissions**, nas permissões de repositório: **Actions → Read and write**. Não marque mais nada além do que o GitHub incluir sozinho (*Metadata*, só leitura).
+5. **Generate token** e copie a chave. Ela só aparece uma vez.
+
+Essa chave permite acionar, cancelar e desativar as execuções desse repositório. Não permite mudar o código nem ler os secrets. Cole-a só no cron-job.org.
+
+### Criar o acionador
+
+1. Crie uma conta em https://cron-job.org e ative a verificação em duas etapas.
+2. Crie um cronjob:
+   - **URL:** `https://api.github.com/repos/ferdinandoraphaell-dotcom/monitor-ri/actions/workflows/monitor.yml/dispatches`
+   - **Agendamento:** a cada 10 minutos
+3. Nas opções avançadas:
+   - **Método:** `POST`
+   - **Corpo da requisição:** `{"ref":"main"}`
+   - **Cabeçalhos:**
+
+| Nome | Valor |
+|---|---|
+| `Authorization` | `Bearer ` seguido da chave (com um espaço entre os dois) |
+| `Accept` | `application/vnd.github+json` |
+| `X-GitHub-Api-Version` | `2026-03-10` |
+
+4. Ative os avisos por e-mail de falha e de desativação do cronjob.
+5. Faça uma execução de teste. O esperado é **200**. `401` indica chave errada ou vencida; `403` ou `404`, permissão ou repositório errado; `422`, corpo errado.
+
 ## Como mudar a lista de empresas
 
 **Settings → Secrets and variables → Actions → `TICKERS` → Update**, e escreva a nova lista, por exemplo `PETR4,VALE3,ITUB4,WEGE3`. Vale a partir da próxima execução.

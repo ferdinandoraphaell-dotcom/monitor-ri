@@ -18,6 +18,19 @@ class State:
     attempts: dict[str, int] = field(default_factory=dict)
 
 
+@dataclass
+class AlertState:
+    alerted: list[str] = field(default_factory=list)
+    attempts: dict[str, int] = field(default_factory=dict)
+    final_date: str | None = None
+    failure_date: str | None = None
+    warned_tickers: list[str] = field(default_factory=list)
+    monthly_seen: list[str] = field(default_factory=list)
+    monthly_reported: str | None = None
+    monthly_check_date: str | None = None
+    monthly_initialized: bool = False
+
+
 def doc_key(value: str, salt: str) -> str:
     return hmac.new(salt.encode(), value.encode(), hashlib.sha256).hexdigest()
 
@@ -38,21 +51,21 @@ def prune(state: State, keep: int = 5000) -> None:
     state.attempts = {k: v for k, v in state.attempts.items() if k not in seen}
 
 
-def load_state(path: Path) -> State | None:
+def load_state[T: (State, AlertState)](path: Path, cls: type[T] = State) -> T | None:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict):
         return None
-    known = {f.name for f in fields(State)}
+    known = {f.name for f in fields(cls)}
     try:
-        return State(**{k: v for k, v in data.items() if k in known})
+        return cls(**{k: v for k, v in data.items() if k in known})
     except TypeError:
         return None
 
 
-def save_state(path: Path, state: State) -> None:
+def save_state(path: Path, state: State | AlertState) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")

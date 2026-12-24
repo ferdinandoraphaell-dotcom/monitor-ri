@@ -60,3 +60,20 @@ def test_erro_de_config_nao_vaza_valores():
     with pytest.raises(ConfigError) as e:
         load_config(env)
     assert env["ANTHROPIC_API_KEY"] not in str(e.value)
+
+
+@pytest.mark.parametrize("valor,esperado", [(None, 4.0), ("", 4.0), ("3,5", 3.5), ("3.5", 3.5)])
+def test_limite_de_queda_no_dia(valor, esperado):
+    env = env_base() if valor is None else env_base(DROP_DAY_PCT=valor)
+    assert load_config(env).drop_day_pct == esperado
+
+
+def test_limite_de_queda_em_2_pregoes():
+    assert load_config(env_base()).drop_2d_pct == 5.0
+    assert load_config(env_base(DROP_2D_PCT="7")).drop_2d_pct == 7.0
+
+
+@pytest.mark.parametrize("valor", ["abc", "0", "-4", "nan"])
+def test_limite_de_queda_invalido(valor):
+    with pytest.raises(ConfigError, match="DROP_DAY_PCT"):
+        load_config(env_base(DROP_DAY_PCT=valor))

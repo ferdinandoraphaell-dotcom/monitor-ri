@@ -62,8 +62,8 @@ def test_fechamentos_ignoram_o_pregao_de_hoje(bars):
     assert r.at == datetime(2026, 12, 22, 11, 20, tzinfo=TZ)
 
 
-def test_barras_nulas_sao_ignoradas():
-    r = fetch(payload([(ts(17), 12.0), (ts(18), None), (ts(21), 10.0)]))
+def test_barras_nulas_fora_da_comparacao_sao_ignoradas():
+    r = fetch(payload([(ts(16), None), (ts(17), 12.0), (ts(21), 10.0), (ts(22), None)]))
     assert (r.prev_close, r.prev2_close) == (10.0, 12.0)
 
 
@@ -106,3 +106,12 @@ def test_falha_de_rede():
         with pytest.raises(QuoteError) as e:
             YahooClient().get_quote("ABCD3")
     assert "ABCD3" not in str(e.value)
+
+
+@pytest.mark.parametrize("bars", [
+    [(ts(17), 12.0), (ts(18), 10.0), (ts(21), None)],
+    [(ts(17), 12.0), (ts(18), None), (ts(21), 10.0)],
+])
+def test_fechamento_recente_vazio_e_erro(bars):
+    with pytest.raises(QuoteError):
+        fetch(payload(bars))

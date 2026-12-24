@@ -50,10 +50,11 @@ def make_zip(year, forms, rows):
     return buf.getvalue()
 
 
-def load(forms=(), rows=(), old=((), ()), today=HOJE):
+def load(forms=(), rows=(), old=((), ()), today=HOJE, older=((), ())):
     with responses.RequestsMock() as rm:
         rm.get(VLMO_URL.format(year=today.year), body=make_zip(today.year, forms, rows))
         rm.get(VLMO_URL.format(year=today.year - 1), body=make_zip(today.year - 1, *old))
+        rm.get(VLMO_URL.format(year=today.year - 2), body=make_zip(today.year - 2, *older))
         return VlmoClient().load(today)
 
 
@@ -129,13 +130,15 @@ def test_ano_corrente_ainda_sem_arquivo():
     with responses.RequestsMock() as rm:
         rm.get(VLMO_URL.format(year=2027), status=404)
         rm.get(VLMO_URL.format(year=2026), body=make_zip(2026, [form("2026-11")], [row("2026-11")]))
+        rm.get(VLMO_URL.format(year=2025), status=404)
         assert VlmoClient().load(hoje).movements("9512").last_month == "2026-11"
 
 
-def test_dois_anos_sem_arquivo_e_erro():
+def test_nenhum_ano_com_arquivo_e_erro():
     with responses.RequestsMock() as rm:
         rm.get(VLMO_URL.format(year=2026), status=404)
         rm.get(VLMO_URL.format(year=2025), status=404)
+        rm.get(VLMO_URL.format(year=2024), status=404)
         with pytest.raises(SourceError):
             VlmoClient().load(HOJE)
 
@@ -148,3 +151,23 @@ def test_falha_da_fonte_sem_url_na_mensagem(kw):
         with pytest.raises(SourceError) as e:
             VlmoClient().load(HOJE)
     assert "http" not in str(e.value)
+
+
+def test_em_janeiro_a_janela_inclui_dezembro_de_dois_anos_antes():
+    m = load(old=([form("2026-11")], [row("2026-11", qtd=1)]), older=([form("2025-12")], [row("2025-12", qtd=10)]),
+             today=date(2027, 1, 5)).movements("9512")
+    assert (m.first_month, m.last_month, m.totals["Controladores"].sold) == ("2025-12", "2026-11", 11)
+
+
+@pytest.mark.parametrize("estrago", [{"Quantidade": "abc"}, {"Quantidade": None}, {"Tipo_Movimentacao": None}])
+def test_linha_malformada_vira_erro_de_fonte(estrago):
+    dados = load([form("2026-11")], [row("2026-11")])
+    for linhas in dados._rows.values():
+        for r in linhas:
+            for k, v in estrago.items():
+                if v is None:
+                    del r[k]
+                else:
+                    r[k] = v
+    with pytest.raises(SourceError):
+        dados.movements("9512")

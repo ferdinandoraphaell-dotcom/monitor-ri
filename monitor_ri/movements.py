@@ -69,6 +69,12 @@ class VlmoData:
                 by_month[form.month] = form
 
     def movements(self, cvm_code: str, months: int = 12) -> Movements | None:
+        try:
+            return self._sum(cvm_code, months)
+        except (KeyError, ValueError, TypeError) as e:
+            raise SourceError(f"negociações da CVM em formato inesperado ({type(e).__name__})") from None
+
+    def _sum(self, cvm_code: str, months: int) -> Movements | None:
         by_month = self._forms.get(cvm_code)
         if not by_month:
             return None
@@ -107,7 +113,8 @@ class VlmoClient:
     def load(self, today: date) -> VlmoData:
         forms, rows, found = [], [], False
         try:
-            for year in (today.year, today.year - 1):
+            # 3 anos: em janeiro, os 12 meses até novembro começam em dezembro de dois anos antes
+            for year in (today.year, today.year - 1, today.year - 2):
                 r = self._session.get(VLMO_URL.format(year=year), timeout=self._timeout)
                 if r.status_code == 404:
                     continue

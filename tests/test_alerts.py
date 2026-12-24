@@ -125,10 +125,38 @@ def test_envio_falhou_e_preco_recuperou(c):
     assert len(go(c, FakeQuotes(PETR4=(99.0, 95.0)), em(22, 18, 30))) == 1
 
 
-def test_desiste_apos_3_falhas_de_envio(c):
-    for i in range(3):
-        go(c, FakeQuotes(PETR4=95.0), TER + timedelta(minutes=10 * i), FakeSender(fail_containing="PETR4"))
-    assert go(c, FakeQuotes(PETR4=95.0), TER + timedelta(minutes=30)) == []
+class Falho(FakeSender):
+    """Falha nos textos que contêm o trecho e conta as tentativas."""
+    def __init__(self, trecho):
+        super().__init__(trecho)
+        self.tentativas = 0
+
+    def send(self, text):
+        self.tentativas += self.fail_containing in text
+        super().send(text)
+
+
+def test_apos_3_falhas_ao_vivo_a_checagem_final_ainda_avisa(c):
+    s = Falho("PETR4")
+    for i in range(5):
+        go(c, FakeQuotes(PETR4=95.0), TER + timedelta(minutes=10 * i), s)
+    assert s.tentativas == 3
+    assert len(go(c, FakeQuotes(PETR4=(99.0, 95.0)), em(22, 18, 30))) == 1
+    assert go(c, FakeQuotes(PETR4=(99.0, 95.0)), em(22, 22, 10)) == []
+
+
+def test_envio_nunca_funciona_gera_aviso_de_falha(c):
+    s = Falho("PETR4")
+    for i in range(5):
+        go(c, FakeQuotes(PETR4=95.0), em(22, 18, 30) + timedelta(minutes=10 * i), s)
+    assert s.tentativas == 3
+    assert go(c, FakeQuotes(PETR4=95.0), em(22, 22, 10)) == [format_alerts_failure()]
+
+
+def test_uma_tentativa_por_empresa_por_execucao(tmp_path):
+    c, s = cfg(tmp_path, tickers=("PETR3", "PETR4")), Falho("PETR")
+    go(c, FakeQuotes(PETR3=95.0, PETR4=95.0), sender=s)
+    assert s.tentativas == 1
 
 
 def test_sem_queda_nao_consulta_a_cvm(c):
@@ -217,6 +245,42 @@ def test_mensal_falha_de_envio_tenta_de_novo(c):
     go(c, now=em(23, 9), vlmo=Vlmo(PETR="2026-11"), sender=FakeSender(fail_containing="📊"))
     sent = go(c, now=em(23, 9, 10), vlmo=Vlmo(PETR="2026-11"))
     assert len(sent) == 1 and "complemento" not in sent[0]
+
+
+def test_mensal_nao_perde_o_mes_apos_falhas_de_envio(c):
+    go(c, vlmo=Vlmo(PETR="2026-10"))
+    s = Falho("📊")
+    for i in range(5):
+        go(c, now=em(23, 9) + timedelta(minutes=10 * i), vlmo=Vlmo(PETR="2026-11"), sender=s)
+    assert s.tentativas == 3
+    assert len(go(c, now=em(26, 9), vlmo=Vlmo(PETR="2026-11"))) == 1
+
+
+class VlmoComErro(Vlmo):
+    def movements(self, code, months=12):
+        if code == "AAAA":
+            raise SourceError("linha malformada")
+        return super().movements(code, months)
+
+
+def test_dados_ruins_de_uma_empresa_nao_afetam_as_outras(tmp_path):
+    c = cfg(tmp_path, tickers=("AAAA3", "BBBB3"))
+    go(c, vlmo=Vlmo(BBBB="2026-10"))
+    sent = go(c, FakeQuotes(AAAA3=95.0, BBBB3=95.0), em(23, 11), vlmo=VlmoComErro(BBBB="2026-11"))
+    assert "Movimentações indisponíveis" in sent[0] and sent[1].startswith("📉 BBBB3")
+    assert sent[2].startswith("📊 Negociações de nov/26\n\nBBBB3") and len(sent) == 3
+
+
+def test_aviso_de_ticker_invalido_e_salvo_mesmo_com_erro_depois(tmp_path):
+    class Quebrado(Vlmo):
+        def load(self, today):
+            raise ValueError("x")
+    c = cfg(tmp_path, tickers=("XPTO3", "PETR4"))
+    precos, s = {"XPTO3": QuoteNotFound("x"), "PETR4": 100.0}, FakeSender()
+    for i in range(3):
+        with pytest.raises(ValueError):
+            go(c, FakeQuotes(**precos), TER + timedelta(minutes=10 * i), s, vlmo=Quebrado())
+    assert s.sent == [format_quote_not_found(["XPTO3"])]
 
 
 def test_mensal_so_a_partir_das_9h(c):

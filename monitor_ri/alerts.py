@@ -53,13 +53,11 @@ class _Run:
         except SendError:
             return False
 
-    def gave_up(self, key: str) -> bool:
-        """Conta uma falha de envio; True quando já não vale insistir."""
+    def exhausted(self, key: str) -> bool:
+        return self.state.attempts.get(key, 0) >= MAX_SEND_ATTEMPTS
+
+    def count_failure(self, key: str) -> None:
         self.state.attempts[key] = self.state.attempts.get(key, 0) + 1
-        if self.state.attempts[key] < MAX_SEND_ATTEMPTS:
-            return False
-        del self.state.attempts[key]
-        return True
 
     def cvm_data(self) -> VlmoData:
         if self._data_failed:
@@ -83,11 +81,16 @@ class _Run:
 
     def check_drops(self, final: bool) -> bool:
         """True se todas as ações foram checadas e nenhum envio ficou pendente."""
-        complete, missing, latest = True, [], None
+        complete, missing, latest, failed_now = True, [], None, set()
         for ticker in self.cfg.tickers:
             key = self.key(f"{self.today}:{ticker[:4]}")
             if key in self.state.alerted:
                 latest = self.now
+                continue
+            # Tentativas ao vivo e da checagem final são contadas à parte: a final ainda pode salvar o aviso.
+            attempt = self.key(f"{self.today}:{ticker[:4]}:{'final' if final else 'vivo'}")
+            if key in failed_now or self.exhausted(attempt):
+                latest, complete = self.now, False
                 continue
             if self.out_of_time():
                 return False
@@ -105,10 +108,11 @@ class _Run:
             drop = find_drop(quote, self.cfg.drop_day_pct, self.cfg.drop_2d_pct, final)
             if drop is None:
                 continue
-            if self.send(format_drop(drop, self.movements_of(ticker))) or self.gave_up(key):
+            if self.send(format_drop(drop, self.movements_of(ticker))):
                 self.state.alerted.append(key)
-                self.state.attempts.pop(key, None)
             else:
+                self.count_failure(attempt)
+                failed_now.add(key)
                 complete = False
             self.save()
         if latest is None or self.now - latest > STALE_AFTER:  # nenhuma cotação válida: a fonte é que falhou
@@ -120,6 +124,7 @@ class _Run:
         new = [t for t in tickers if self.key(t) not in self.state.warned_tickers]
         if new and self.send(format_quote_not_found(new)):
             self.state.warned_tickers += [self.key(t) for t in new]
+            self.save()
 
     # --- resumo mensal ---
 
@@ -133,20 +138,29 @@ class _Run:
             return False
         s = self.state
         new: dict[str, list[tuple[str, str, Movements]]] = defaultdict(list)
+        complete = True
         for c in companies:
-            mov = data.movements(c.cvm_code, 1)
+            try:
+                mov = data.movements(c.cvm_code, 1)
+            except SourceError:
+                complete = False
+                continue
             if mov is None:
                 continue
             key = self.key(f"{mov.last_month}:{c.cvm_code}")
             if key not in s.monthly_seen:
                 new[mov.last_month].append((key, c.label, mov))
-        complete = True
         for month in sorted(new):
             items = new[month]
             if s.monthly_initialized:
                 complement = s.monthly_reported is not None and month <= s.monthly_reported
+                attempt = self.key(f"{self.today}:mensal:{month}")
+                if self.exhausted(attempt):  # volta a tentar amanhã
+                    complete = False
+                    continue
                 texts = format_monthly(month, [(label, mov) for _, label, mov in items], complement)
-                if not all(self.send(t) for t in texts) and not self.gave_up(self.key(f"mensal:{month}")):
+                if not all(self.send(t) for t in texts):
+                    self.count_failure(attempt)
                     complete = False
                     continue
             s.monthly_seen += [key for key, _, _ in items]

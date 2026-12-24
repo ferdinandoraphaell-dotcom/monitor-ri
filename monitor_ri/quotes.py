@@ -72,8 +72,10 @@ class YahooClient:
         meta = result["meta"]
         at = datetime.fromtimestamp(meta["regularMarketTime"], TZ)
         closes = result["indicators"]["quote"][0]["close"]
-        previous = [(_day(t), float(c)) for t, c in zip(result["timestamp"], closes) if c and _day(t) < at.date()]
+        previous = [(_day(t), c) for t, c in zip(result["timestamp"], closes) if _day(t) < at.date()]
         (prev2_day, prev2), (_, prev) = previous[-2:]
+        if not prev or not prev2:  # pular o vazio compararia com o pregão errado
+            raise ValueError("fechamento recente ausente")
         events = result.get("events") or {}
 
         def in_window(kind: str) -> list[tuple[date, dict]]:
@@ -81,6 +83,6 @@ class YahooClient:
             return sorted(((d, e) for d, e in found if prev2_day < d <= at.date()), key=lambda x: x[0])
 
         return Quote(ticker=ticker, price=float(meta["regularMarketPrice"]), low=float(meta["regularMarketDayLow"]),
-                     at=at, prev_close=prev, prev2_close=prev2,
+                     at=at, prev_close=float(prev), prev2_close=float(prev2),
                      dividends=tuple((d, float(e["amount"])) for d, e in in_window("dividends")),
                      splits=tuple(d for d, _ in in_window("splits")))

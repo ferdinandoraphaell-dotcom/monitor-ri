@@ -53,3 +53,14 @@ Confirmado em 2026-12-12: o workflow `probe.yml` (runner `ubuntu-latest`) termin
 ## CallMeBot
 
 O limite de tamanho não está documentado de forma confiável. Usamos `MAX_LEN = 1500` caracteres.
+
+## Negociações de controladores e diretoria (VLMO)
+
+Dados abertos: `https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/VLMO/DADOS/vlmo_cia_aberta_<ANO>.zip` (conferido em 2026-12-24). CSVs em latin-1, separados por `;`.
+
+- `vlmo_cia_aberta_<ANO>.csv`: um registro por formulário mensal. Liga `Codigo_CVM` a `CNPJ_Companhia` e traz `Link_Download`.
+- `vlmo_cia_aberta_con_<ANO>.csv`: as movimentações. Elo: `CNPJ_Companhia` + `Data_Referencia` + `Versao`.
+- Reapresentações repetem o mês inteiro com `Versao` maior; vale a maior versão que tenha linhas.
+- Usamos `Tipo_Empresa = Companhia`, ativos `Ações` e `Units`, e só `Compra à vista` e `Venda à vista` como negociação de mercado.
+- As empresas entregam até por volta do dia 10 do mês seguinte. O arquivo é regerado depois disso (o visto em 24/12 era de 20/12).
+- A fonte informa o grupo (controlador, conselho, diretoria), não o nome da pessoa.

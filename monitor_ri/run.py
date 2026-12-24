@@ -14,7 +14,7 @@ FAILURE_ALERT_AT = 6
 HEARTBEAT_HOUR = 8
 WINDOW = timedelta(hours=24)
 SEND_PAUSE_S = 5.0
-TIME_BUDGET_S = 360  # job tem 9 min; documentos que não couberem ficam para a próxima execução
+TIME_BUDGET_S = 360  # job tem 12 min; documentos que não couberem ficam para a próxima execução
 MAX_SEND_ATTEMPTS = 3
 
 

@@ -66,3 +66,17 @@ A partir daí ele roda sozinho a cada ~10 minutos, mesmo com o seu PC desligado.
 - **Todo dia, de manhã (a partir das 8h):** `✅ Monitor RI ativo · N documento(s)…`. Se essa mensagem não chegar, algo está errado.
 - **Se a CVM ficar fora do ar por ~1h:** um aviso, e outro quando ela voltar.
 - **Se o monitor parar de rodar:** um e-mail do healthchecks.io.
+- **Se uma ação cair 4% no dia ou 5% em 2 pregões:** um aviso com o que controladores, conselho e diretoria compraram e venderam nos últimos 12 meses divulgados. Sai no máximo um por dia para cada empresa.
+- **Quando a CVM divulgar um novo mês:** um resumo das negociações das suas empresas. As que entregarem depois chegam num "complemento".
+
+## Entendendo o aviso de queda
+
+- **Horário:** o preço é checado a cada ~10 minutos, das 10h às 18h30, e a cotação gratuita pode ter atraso. Depois das 18h30, uma última checagem usa a mínima do dia.
+- **A ação pode se recuperar:** o aviso sai na hora da queda. Na simulação com 7 ações, em quase metade dos casos a ação fechou acima do limite.
+- **Os dados são de meses anteriores:** as empresas informam as negociações à CVM só no mês seguinte. O aviso mostra até que mês os dados vão.
+- **Venda não prova pessimismo:** pode ser imposto, partilha ou necessidade pessoal. A CVM informa o grupo, não o nome da pessoa.
+- **Confira o formulário original antes de decidir:** em casos raros, o arquivo da CVM traz a mesma negociação repetida.
+
+## Como mudar os limites de queda
+
+Crie os secrets `DROP_DAY_PCT` (queda no dia) e `DROP_2D_PCT` (queda em 2 pregões) com o número em %, por exemplo `4` ou `3,5`. Sem eles, valem 4 e 5.

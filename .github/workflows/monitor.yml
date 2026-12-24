@@ -11,7 +11,7 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -30,6 +30,8 @@ jobs:
         env:
           TICKERS: ${{ secrets.TICKERS }}
           DOC_TYPES: ${{ secrets.DOC_TYPES }}
+          DROP_DAY_PCT: ${{ secrets.DROP_DAY_PCT }}
+          DROP_2D_PCT: ${{ secrets.DROP_2D_PCT }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}

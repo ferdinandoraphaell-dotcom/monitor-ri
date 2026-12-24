@@ -64,3 +64,4 @@ Dados abertos: `https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/VLMO/DADOS/vlmo_ci
 - Usamos `Tipo_Empresa = Companhia`, ativos `Ações` e `Units`, e só `Compra à vista` e `Venda à vista` como negociação de mercado.
 - As empresas entregam até por volta do dia 10 do mês seguinte. O arquivo é regerado depois disso (o visto em 24/12 era de 20/12).
 - A fonte informa o grupo (controlador, conselho, diretoria), não o nome da pessoa.
+- Limite conhecido: em casos raros a própria CVM repete negociações. Em 2026, 4 de 1.493 séries com saldo comparável tinham o fluxo dobrado. Não corrigimos, porque negócios idênticos também podem ser legítimos; o aviso traz o link do formulário.

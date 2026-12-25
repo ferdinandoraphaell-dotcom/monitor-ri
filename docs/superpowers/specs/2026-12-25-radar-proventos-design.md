@@ -109,7 +109,7 @@ Nova versão do mesmo provento só gera mensagem se mudar valor, data com ou pag
 
 ## Chamadas que fiz (o usuário pode corrigir)
 
-- "3 pregões anteriores" = fechamento do terceiro pregão antes do dia do anúncio.
+- "3 pregões anteriores" = fechamento do terceiro pregão antes do dia do **relatório da CVM**, que é o "anúncio" usado na simulação e nos cálculos. Descoberto no ensaio: só 19% dos relatórios saem no dia da aprovação do provento; o normal é de 1 a 4 dias depois. A mensagem diz "antes do relatório".
 - Lembrete da data com na manhã do próprio dia, a partir das 10h.
 - Alvo contado a partir do preço do aviso, não dos 3 pregões anteriores.
 - Avisos enviados também à noite, pois muitos anúncios saem depois do fechamento.

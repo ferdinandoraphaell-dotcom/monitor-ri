@@ -114,3 +114,26 @@ Essa chave permite acionar, cancelar e desativar as execuções desse repositór
 ## Como mudar os limites de queda
 
 Crie os secrets `DROP_DAY_PCT` (queda no dia) e `DROP_2D_PCT` (queda em 2 pregões) com o número em %, por exemplo `4` ou `3,5`. Sem eles, valem 4 e 5.
+
+## Radar de proventos
+
+O radar olha **todas as empresas da bolsa**, não só as da sua lista. Ele avisa quando sai um provento de pelo menos 2% do preço, de ação que negocia em média R$ 5 milhões ou mais por dia, enquanto ainda dá tempo de comprar.
+
+- `💰` provento novo: valor, até quando comprar, data de pagamento, quanto a ação já subiu e o preço-alvo.
+- `🎯` a ação atingiu o alvo: subiu, desde o aviso, o mesmo % do provento.
+- `⏰` hoje é a data com e o alvo ainda não foi atingido.
+- `✏️` a empresa corrigiu o valor ou alguma data de um provento já avisado.
+- `⚠️` saiu um relatório que o radar não conseguiu ler. Abra o link e confira.
+
+Para cada provento chega um `🎯` ou um `⏰`, nunca os dois. Se o `💰` sair na própria data com, o `⏰` é dispensado.
+
+### Antes de usar para comprar e vender
+
+- **O aviso sai com o relatório oficial da CVM, não com o anúncio da empresa.** O relatório costuma sair de 1 a 4 dias depois da aprovação do provento, e a ação pode já ter reagido. Por isso o aviso mostra a alta desde 3 pregões antes do relatório.
+- **Depois da data com, a ação costuma abrir descontada** em um valor próximo ao do provento.
+- **O valor é bruto.** Pode haver imposto na fonte.
+- **O resultado passado foi pequeno.** Em 70 casos de 24/12/2025 a 24/12/2026, 74% deram ganho, com média de +1,34% por operação antes de custos e impostos. Descontando o Ibovespa, sobrou +0,65%; com 15% de imposto sobre o provento, +0,30%, diferença que pode ser só acaso. O pior caso perdeu 7,8%.
+
+### Como mudar os mínimos
+
+Crie os secrets `RADAR_MIN_PCT` (provento mínimo, em %) e `RADAR_MIN_VOLUME` (negociação média por dia, em reais, sem pontos, por exemplo `5000000`). Sem eles, valem 2 e 5000000.

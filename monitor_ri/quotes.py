@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -5,6 +6,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 YAHOO_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}.SA?range=1mo&interval=1d&events=div,splits"
+YAHOO_HISTORY_URL = YAHOO_URL.replace("range=1mo", "range=6mo")
 TZ = ZoneInfo("America/Sao_Paulo")
 _EPS = 1e-9
 
@@ -38,6 +40,16 @@ class Drop:
     final: bool
 
 
+@dataclass(frozen=True)
+class History:
+    """Pregões em ordem: data, fechamento (0.0 se a fonte não informou) e volume."""
+    ticker: str
+    price: float
+    at: datetime
+    bars: tuple[tuple[date, float, int], ...]
+    splits: tuple[date, ...]
+
+
 def find_drop(q: Quote, day_pct: float, two_day_pct: float, final: bool = False) -> Drop | None:
     price = min(q.low, q.price) if final else q.price
     day = (price / q.prev_close - 1) * 100
@@ -57,15 +69,31 @@ class YahooClient:
         self._timeout = timeout
 
     def get_quote(self, ticker: str) -> Quote:
+        return self._fetch(YAHOO_URL, ticker, self._parse)
+
+    def get_history(self, ticker: str) -> History:
+        return self._fetch(YAHOO_HISTORY_URL, ticker, self._parse_history)
+
+    def _fetch(self, url: str, ticker: str, parse: Callable):
         try:
-            r = self._session.get(YAHOO_URL.format(ticker=ticker), headers={"User-Agent": "Mozilla/5.0"},
+            r = self._session.get(url.format(ticker=ticker), headers={"User-Agent": "Mozilla/5.0"},
                                   timeout=self._timeout)
             if r.status_code == 404:
                 raise QuoteNotFound("ticker sem cotação")
             r.raise_for_status()
-            return self._parse(ticker, r.json()["chart"]["result"][0])
+            return parse(ticker, r.json()["chart"]["result"][0])
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
             raise QuoteError(f"falha ao consultar a cotação ({type(e).__name__})") from None
+
+    @staticmethod
+    def _parse_history(ticker: str, result: dict) -> History:
+        meta, quote = result["meta"], result["indicators"]["quote"][0]
+        splits = ((result.get("events") or {}).get("splits") or {}).values()
+        return History(ticker=ticker, price=float(meta["regularMarketPrice"]),
+                       at=datetime.fromtimestamp(meta["regularMarketTime"], TZ),
+                       bars=tuple((_day(t), float(c or 0), int(v or 0))
+                                  for t, c, v in zip(result["timestamp"], quote["close"], quote["volume"])),
+                       splits=tuple(sorted(_day(e["date"]) for e in splits)))
 
     @staticmethod
     def _parse(ticker: str, result: dict) -> Quote:

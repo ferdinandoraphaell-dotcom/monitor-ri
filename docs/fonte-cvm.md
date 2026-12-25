@@ -65,3 +65,14 @@ Dados abertos: `https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/VLMO/DADOS/vlmo_ci
 - As empresas entregam até por volta do dia 10 do mês seguinte. O arquivo é regerado depois disso (o visto em 24/12 era de 20/12).
 - A fonte informa o grupo (controlador, conselho, diretoria), não o nome da pessoa.
 - Limite conhecido: em casos raros a própria CVM repete negociações. Em 2026, 4 de 1.493 séries com saldo comparável tinham o fluxo dobrado. Não corrigimos, porque negócios idênticos também podem ser legítimos; o aviso traz o link do formulário.
+
+## Relatório Proventos
+
+Categoria IPE `Relatório Proventos` da mesma consulta do RAD (conferido em 2026-12-25; 734 em 12 meses). PDF padronizado:
+
+- Ação pelo ISIN: `ACNOR` → 3, `ACNPR` → 4, `ACNPA` → 5, `ACNPB` → 6, `ACNPC` → 7, `CDAM` → 11. BDRs, debêntures e recibos são ignorados.
+- Valor bruto com 11 casas decimais, que o PDF quebra em duas linhas em qualquer ponto.
+- `Protocolo Provento` identifica o provento; reapresentações repetem o número com `Versão` maior. A consulta lista só a última versão.
+- Parcelados: a tabela traz o total; as parcelas vêm depois, às vezes sem data e às vezes repetidas por classe.
+- Não informa se é dividendo ou JCP, nem traz link para o anúncio original.
+- Muitos downloads simultâneos fazem a CVM devolver HTML no lugar do PDF; baixar um por vez.

@@ -22,13 +22,15 @@ class Config:
     healthcheck_url: str | None
     drop_day_pct: float = 4.0
     drop_2d_pct: float = 5.0
+    radar_min_pct: float = 2.0
+    radar_min_volume: float = 5_000_000.0
 
 
 def _split(value: str) -> list[str]:
     return [p.strip() for p in value.split(",") if p.strip()]
 
 
-def _percent(env: Mapping[str, str], name: str, default: float) -> float:
+def _number(env: Mapping[str, str], name: str, default: float, limit: float = 100) -> float:
     raw = env.get(name, "").strip()
     if not raw:
         return default
@@ -36,8 +38,8 @@ def _percent(env: Mapping[str, str], name: str, default: float) -> float:
         value = float(raw.replace(",", "."))
     except ValueError:
         value = 0.0
-    if not 0 < value < 100:
-        raise ConfigError(f"percentual inválido: {name}")
+    if not 0 < value < limit:
+        raise ConfigError(f"número inválido: {name}")
     return value
 
 
@@ -58,6 +60,8 @@ def load_config(env: Mapping[str, str]) -> Config:
         state_salt=env["STATE_SALT"],
         state_path=Path(env.get("STATE_PATH", "").strip() or "state/state.json"),
         healthcheck_url=env.get("HEALTHCHECK_URL", "").strip() or None,
-        drop_day_pct=_percent(env, "DROP_DAY_PCT", 4.0),
-        drop_2d_pct=_percent(env, "DROP_2D_PCT", 5.0),
+        drop_day_pct=_number(env, "DROP_DAY_PCT", 4.0),
+        drop_2d_pct=_number(env, "DROP_2D_PCT", 5.0),
+        radar_min_pct=_number(env, "RADAR_MIN_PCT", 2.0),
+        radar_min_volume=_number(env, "RADAR_MIN_VOLUME", 5_000_000.0, limit=float("inf")),
     )

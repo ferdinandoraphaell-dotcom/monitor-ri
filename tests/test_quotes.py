@@ -7,7 +7,7 @@ import pytest
 import requests
 import responses
 
-from monitor_ri.quotes import YAHOO_URL, Quote, QuoteError, QuoteNotFound, YahooClient, find_drop
+from monitor_ri.quotes import YAHOO_HISTORY_URL, YAHOO_URL, Quote, QuoteError, QuoteNotFound, YahooClient, find_drop
 
 TZ = ZoneInfo("America/Sao_Paulo")
 FIXTURE = Path(__file__).parent / "fixtures" / "yahoo_PETR4.json"
@@ -115,3 +115,28 @@ def test_falha_de_rede():
 def test_fechamento_recente_vazio_e_erro(bars):
     with pytest.raises(QuoteError):
         fetch(payload(bars))
+
+
+def fetch_history(body, status=200):
+    with responses.RequestsMock() as rm:
+        rm.get(YAHOO_HISTORY_URL.format(ticker="ABCD3"), json=body, status=status)
+        return YahooClient().get_history("ABCD3")
+
+
+def with_volume(bars, **kw):
+    p = payload([(t, c) for t, c, _ in bars], **kw)
+    p["chart"]["result"][0]["indicators"]["quote"][0]["volume"] = [v for _, _, v in bars]
+    return p
+
+
+def test_historico():
+    h = fetch_history(with_volume([(ts(18), 11.0, 100), (ts(21), None, None), (ts(22), 9.0, None)],
+                                  events={"splits": {"x": {"date": ts(21)}}}))
+    assert h.bars == ((date(2026, 12, 18), 11.0, 100), (date(2026, 12, 21), 0.0, 0), (date(2026, 12, 22), 9.0, 0))
+    assert h.price == 9.0 and h.at.date() == date(2026, 12, 22) and h.splits == (date(2026, 12, 21),)
+
+
+@pytest.mark.parametrize("status,erro", [(404, QuoteNotFound), (500, QuoteError)])
+def test_historico_com_falha(status, erro):
+    with pytest.raises(erro):
+        fetch_history({}, status)

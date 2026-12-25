@@ -90,6 +90,12 @@ def test_venda():
                                              "recebe o provento. Amanhã a ação costuma abrir descontada.")
 
 
+def test_ultimo_dia_sem_percentual():
+    assert format_last_day("ABCD3", None).splitlines()[0] == "⏰ ABCD3: hoje é a data com"
+    assert "desdobramento" not in format_last_day("ABCD3", None)
+    assert "desdobramento ou grupamento" in format_last_day("ABCD3", None, distorted=True)
+
+
 def test_correcao_e_ilegivel():
     assert format_update("ABCD3", [("Data com", "28/12", "29/12"), ("Valor", "R$ 0,50", "R$ 0,55")], URL) == (
         "✏️ ABCD3: provento corrigido\nData com: 28/12 → 29/12\nValor: R$ 0,50 → R$ 0,55\n\n"

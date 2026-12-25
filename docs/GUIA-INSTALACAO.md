@@ -121,9 +121,11 @@ O radar olha **todas as empresas da bolsa**, não só as da sua lista. Ele avisa
 
 - `💰` provento novo: valor, até quando comprar, data de pagamento, quanto a ação já subiu e o preço-alvo.
 - `🎯` a ação atingiu o alvo: subiu, desde o aviso, o mesmo % do provento.
-- `⏰` hoje é a data com e o alvo ainda não foi atingido.
-- `✏️` a empresa corrigiu o valor ou alguma data de um provento já avisado.
-- `⚠️` saiu um relatório que o radar não conseguiu ler. Abra o link e confira.
+- `⏰` hoje é a data com e o alvo ainda não foi atingido. Sai sem o percentual se faltar cotação ou se a ação tiver sido desdobrada ou grupada.
+- `✏️` a empresa corrigiu o valor ou alguma data de um provento já avisado. Se o valor mudou, vem o novo alvo.
+- `⚠️` saiu um provento que o radar não conseguiu ler ou avaliar. Abra o link e confira.
+
+Quando a empresa tem mais de uma ação no mesmo aviso, o `🎯` e o `⏰` acompanham só a mais negociada delas.
 
 Para cada provento chega um `🎯` ou um `⏰`, nunca os dois. Se o `💰` sair na própria data com, o `⏰` é dispensado.
 
@@ -136,4 +138,4 @@ Para cada provento chega um `🎯` ou um `⏰`, nunca os dois. Se o `💰` sair 
 
 ### Como mudar os mínimos
 
-Crie os secrets `RADAR_MIN_PCT` (provento mínimo, em %) e `RADAR_MIN_VOLUME` (negociação média por dia, em reais, sem pontos, por exemplo `5000000`). Sem eles, valem 2 e 5000000.
+Crie os secrets `RADAR_MIN_PCT` (provento mínimo, em %) e `RADAR_MIN_VOLUME` (negociação média por dia, em reais, por exemplo `5000000`). Sem eles, ou com um valor inválido, valem 2 e 5000000.

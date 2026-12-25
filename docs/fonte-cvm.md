@@ -70,9 +70,9 @@ Dados abertos: `https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/VLMO/DADOS/vlmo_ci
 
 Categoria IPE `Relatório Proventos` da mesma consulta do RAD (conferido em 2026-12-25; 734 em 12 meses). PDF padronizado:
 
-- Ação pelo ISIN: `ACNOR` → 3, `ACNPR` → 4, `ACNPA` → 5, `ACNPB` → 6, `ACNPC` → 7, `CDAM` → 11. BDRs, debêntures e recibos são ignorados.
+- Ação pelo ISIN: `ACNOR` → 3, `ACNPR` → 4, `ACNPA` → 5, `ACNPB` → 6, `ACNPC` → 7, `CDAM` e `UNT` → 11. BDRs, debêntures e recibos são ignorados.
 - Valor bruto com 11 casas decimais, que o PDF quebra em duas linhas em qualquer ponto.
-- `Protocolo Provento` identifica o provento; reapresentações repetem o número com `Versão` maior. A consulta lista só a última versão.
+- `Protocolo Provento` nem sempre identifica o provento: na reapresentação (`Versão` maior) o número às vezes muda (30 casos em 12 meses ainda antes da data com). Nesses casos o radar liga as versões pela empresa e pela data de aprovação. Mais raro: uma empresa usou o mesmo número para proventos com datas com diferentes. A consulta lista só a última versão.
 - Parcelados: a tabela traz o total; as parcelas vêm depois, às vezes sem data e às vezes repetidas por classe.
 - Não informa se é dividendo ou JCP, nem traz link para o anúncio original.
 - Muitos downloads simultâneos fazem a CVM devolver HTML no lugar do PDF; baixar um por vez.

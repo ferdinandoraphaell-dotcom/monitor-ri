@@ -52,14 +52,27 @@ def format_target(ticker: str, rise_pct: float) -> str:
     return f"🎯 {ticker} atingiu o alvo: {_pct(rise_pct)} desde o aviso"
 
 
-def format_last_day(ticker: str, rise_pct: float) -> str:
-    return (f"⏰ {ticker}: hoje é a data com · {_pct(rise_pct)} desde o aviso\n"
-            "Quem vender hoje não recebe o provento. Amanhã a ação costuma abrir descontada.")
+def format_last_day(ticker: str, rise_pct: float | None, distorted: bool = False) -> str:
+    """rise_pct None: sem cotação de hoje ou, se distorted, preço incomparável com o do aviso."""
+    rise = f" · {_pct(rise_pct)} desde o aviso" if rise_pct is not None else ""
+    split = ("\n⚠️ Possível desdobramento ou grupamento desde o aviso; confira o alvo." if distorted else "")
+    return (f"⏰ {ticker}: hoje é a data com{rise}\n"
+            f"Quem vender hoje não recebe o provento. Amanhã a ação costuma abrir descontada.{split}")
 
 
 def format_update(ticker: str, changes: list[tuple[str, str, str]], url: str) -> str:
     lines = [f"{field}: {before} → {after}" for field, before, after in changes]
     return "\n".join([f"✏️ {ticker}: provento corrigido", *lines, "", f"📄 Relatório: {url}"])
+
+
+def target_text(pct: float, target: float) -> str:
+    return f"novo alvo ({_pct(pct)}): R$ {_decimal(target, 2)}"
+
+
+def format_unpriced(values: dict[str, float], last_day: date, url: str, today: date) -> str:
+    items = ", ".join(f"{t} ({value_text(v)})" for t, v in values.items())
+    return (f"⚠️ Radar: não consegui a cotação de {items}, com provento novo. "
+            f"Comprar até: {day_text(last_day, today)}. Confira:\n{url}")
 
 
 def format_unreadable(company: str, url: str) -> str:

@@ -54,7 +54,7 @@ class Cvm:
 class Quotes:
     """Fechamentos anteriores a 22/12: sempre 10. prices: ticker -> preço atual ou exceção."""
     def __init__(self, volume=1_000_000, **prices):
-        self.prices, self.volume, self.at, self.calls = prices, volume, None, 0
+        self.prices, self.volume, self.at, self.calls, self.splits = prices, volume, None, 0, ()
 
     def _price(self, t):
         self.calls += 1
@@ -66,7 +66,7 @@ class Quotes:
     def get_history(self, t):
         p = self._price(t)
         v = self.volume[t] if isinstance(self.volume, dict) else self.volume
-        return History(t, p, self.at, tuple((date(2026, 12, 22) - timedelta(days=i), 10.0, v) for i in range(60, 0, -1)), ())
+        return History(t, p, self.at, tuple((date(2026, 12, 22) - timedelta(days=i), 10.0, v) for i in range(60, 0, -1)), self.splits)
 
     def get_quote(self, t):
         p = self._price(t)
@@ -177,7 +177,7 @@ def test_relatorio_a_mais_depois_do_aviso_vira_correcao(env):
     env.go()
     env.cvm.add(rep(0.1, pid="2"), at=TER + timedelta(minutes=5))
     sent = env.go(TER + timedelta(minutes=10))
-    assert len(sent) == 1 and sent[0].startswith("✏️ ABCD3") and "Valor: R$ 0,30 → R$ 0,40" in sent[0]
+    assert len(sent) == 1 and sent[0].startswith("✏️ ABCD3") and "Valor: R$ 0,30 → R$ 0,40 · novo alvo (+4,0%): R$ 10,40" in sent[0]
 
 
 def test_versao_nova_identica_nao_avisa(env):
@@ -195,6 +195,25 @@ def test_versao_nova_com_outra_data(env):
     assert len(sent) == 1 and "Data com: 28/12 → 29/12" in sent[0]
     assert env.go(em(28, 10)) == []
     assert primeira(env.go(em(29, 10))) == ["⏰ ABCD3: hoje é a data com · +0,0% desde o aviso"]
+
+
+def test_versao_nova_com_outro_numero_substitui_a_anterior(env):
+    """A CVM às vezes troca o número do provento na reapresentação."""
+    env.cvm.add(rep(0.38))
+    env.cvm.add(rep(0.6, pid="2"))
+    env.go()
+    env.cvm.add(rep(0.3801, pid="3", versao=2, dia=date(2026, 12, 21), aprov=date(2026, 12, 22)), at=em(23, 10))
+    assert env.go(em(23, 11)) == []
+    env.cvm.add(rep(0.5, pid="4", versao=2), at=em(23, 12))
+    sent = env.go(em(23, 13))
+    assert len(sent) == 1 and "Valor: R$ 0,98 → R$ 0,88" in sent[0]
+
+
+def test_versao_nova_de_outra_aprovacao_e_outro_provento(env):
+    env.cvm.add(rep(0.3))
+    env.go()
+    env.cvm.add(rep(0.3, pid="2", versao=2, aprov=date(2026, 12, 15), com=date(2026, 12, 30)), at=em(23, 10))
+    assert primeira(env.go(em(23, 11))) == ["💰 ABCD3 · provento de R$ 0,30 (3,0%)"]
 
 
 def test_versao_nova_que_passa_do_minimo(env):
@@ -279,7 +298,7 @@ def test_envio_falha_3_vezes_e_tenta_no_dia_seguinte(env):
     env.cvm.add(rep())
     for i in range(4):
         env.go(TER + timedelta(minutes=10 * i), FakeSender(fail_containing="💰"))
-    assert env.go(TER + timedelta(minutes=50)) == []
+    assert env.go(TER + timedelta(minutes=40)) == []
     assert len(env.go(em(23, 10))) == 1
 
 
@@ -351,9 +370,117 @@ def test_cvm_fora_do_ar_ainda_acompanha_o_alvo(env):
 def test_orcamento_de_tempo(env):
     env.cvm.add(rep())
     env.cvm.add(rep(pid="2", WXYZ3=0.38), code="2")
-    relogio = iter([0, 0] + [100] * 30)
-    assert env.go(clock=lambda: next(relogio)) == [] and len(env.cvm.downloads) == 1
-    assert len(env.go(TER + timedelta(minutes=10))) == 2
+    clock = lento(env)
+    assert len(env.go(clock=clock)) == 1 and len(env.cvm.downloads) == 1
+    assert len(env.go(TER + timedelta(minutes=10), clock=clock)) == 1
+
+
+def lento(env, segundos=60):
+    """Relógio que só anda com os downloads."""
+    return lambda: segundos * len(env.cvm.downloads)
+
+
+def test_downloads_lentos_nao_bloqueiam_a_venda(env):
+    env.cvm.add(rep())
+    env.go()
+    for i in range(3):
+        env.cvm.add(SourceError("x"), at=em(23, 10), code=str(i + 5))
+    env.q.prices = {"ABCD3": 10.4}
+    assert primeira(env.go(em(23, 11), clock=lento(env)))[0].startswith("🎯 ABCD3")
+
+
+def test_relatorio_novo_passa_na_frente_das_novas_tentativas(env):
+    for i in range(2):
+        env.cvm.add(SourceError("x"), code=str(i + 5))
+    clock = lento(env)
+    env.go(clock=clock)
+    env.go(TER + timedelta(minutes=10), clock=clock)
+    env.cvm.add(rep(), at=TER + timedelta(minutes=15))
+    assert len(env.go(TER + timedelta(minutes=20), clock=clock)) == 1
+
+
+def test_novas_tentativas_se_revezam(env):
+    ids = [env.cvm.add(SourceError("x"), code=str(i + 5)) for i in range(2)]
+    for i in range(4):
+        env.go(TER + timedelta(minutes=10 * i), clock=lento(env))
+    assert env.cvm.downloads == ids * 2
+
+
+def test_data_corrigida_de_um_so_relatorio_separa_o_provento(env):
+    env.cvm.add(rep(0.3))
+    env.cvm.add(rep(0.3, pid="2"))
+    env.go()
+    env.cvm.add(rep(0.3, pid="2", versao=2, com=date(2026, 12, 30)), at=em(23, 10))
+    sent = env.go(em(23, 11))
+    assert len(sent) == 2
+    assert "Valor: R$ 0,60 → R$ 0,30" in sent[0] and "Data com" not in sent[0]
+    assert sent[1].startswith("💰 ABCD3 · provento de R$ 0,30") and "Comprar até: 30/12" in sent[1]
+    assert primeira(env.go(em(28, 10)))[0].startswith("⏰") and primeira(env.go(em(30, 10)))[0].startswith("⏰")
+
+
+def test_uma_classe_sem_cotacao_nao_bloqueia_a_outra(env):
+    env.cvm.add(rep(ABCD3=0.38, ABCD4=0.38))
+    env.q.prices = {"ABCD3": QuoteError("x")}
+    assert env.go() == [] and env.go(TER + timedelta(minutes=10)) == []     # espera a cotação voltar
+    assert primeira(env.go(TER + timedelta(minutes=20))) == ["💰 ABCD4 · provento de R$ 0,38 (3,8%)"]
+
+
+def test_provento_que_nunca_teve_cotacao_e_avisado_uma_vez(env):
+    env.cvm.add(rep())
+    env.q.prices = {"ABCD3": QuoteError("x")}
+    for i in range(4):
+        assert env.go(TER + timedelta(minutes=10 * i)) == []
+    sent = env.go(em(23, 11, 30))
+    assert len(sent) == 1 and sent[0].startswith("⚠️ Radar: não consegui a cotação de ABCD3")
+    assert "R$ 0,38" in sent[0] and "28/12" in sent[0] and "https://exemplo/r0" in sent[0]
+    assert env.go(em(23, 11, 40)) == []
+
+
+def test_lembrete_sai_sem_percentual_se_nao_houver_cotacao(env):
+    env.cvm.add(rep())
+    env.go()
+    env.q.prices = {"ABCD3": QuoteError("x")}
+    assert env.go(em(28, 10, 30)) == []
+    assert primeira(env.go(em(28, 11, 0))) == ["⏰ ABCD3: hoje é a data com"]
+    assert env.go(em(28, 11, 10)) == []
+
+
+def test_lembrete_e_reenviado_no_mesmo_dia(env):
+    env.cvm.add(rep())
+    env.go()
+    for m in (0, 10, 20):
+        env.go(em(28, 10, m), FakeSender(fail_containing="⏰"))
+    assert env.go(em(28, 10, 40)) == []
+    assert len(env.go(em(28, 10, 50))) == 1
+
+
+@pytest.mark.parametrize("splits,preco", [((date(2026, 12, 23),), 100.0), ((date(2026, 12, 23),), 5.0), ((), 100.0)])
+def test_desdobramento_depois_do_aviso_nao_vira_alvo(env, splits, preco):
+    env.cvm.add(rep())
+    env.go()
+    env.q.prices, env.q.splits = {"ABCD3": preco}, splits
+    assert env.go(em(23, 11)) == []
+    sent = env.go(em(28, 10))
+    assert primeira(sent) == ["⏰ ABCD3: hoje é a data com"] and "desdobramento ou grupamento" in sent[0]
+
+
+def test_correcao_mostra_todas_as_classes_e_o_novo_alvo(env):
+    env.cvm.add(rep(ABCD3=0.38, ABCD4=0.38))
+    env.q.volume = {"ABCD3": 600_000, "ABCD4": 900_000}
+    env.go()
+    env.cvm.add(rep(versao=2, ABCD3=0.3, ABCD4=0.38), at=TER + timedelta(minutes=5))
+    sent = env.go(TER + timedelta(minutes=10))
+    assert len(sent) == 1 and "ABCD3: R$ 0,38 → R$ 0,30 · novo alvo (+3,0%): R$ 10,30" in sent[0]
+    assert sent[0].startswith("✏️ ABCD3, ABCD4: ") and "\nABCD4:" not in sent[0]
+
+
+def test_classe_acompanhada_retirada_passa_a_acompanhar_a_outra(env):
+    env.cvm.add(rep(ABCD3=0.38, ABCD4=0.38))
+    env.go()
+    env.cvm.add(rep(versao=2, ABCD4=0.38), at=TER + timedelta(minutes=5))
+    env.go(TER + timedelta(minutes=10))
+    env.q.prices = {"ABCD4": 10.4}
+    assert primeira(env.go(em(23, 11))) == ["🎯 ABCD4 atingiu o alvo: +4,0% desde o aviso"]
 
 
 def test_limpeza_60_dias_apos_a_data_com(env):
@@ -396,3 +523,12 @@ def test_provento_retirado_encerra_o_acompanhamento(env):
     sent = env.go(TER + timedelta(minutes=10))
     assert len(sent) == 1 and "Valor: R$ 0,38 → sem provento" in sent[0]
     assert env.go(em(23, 11)) == [] and env.go(em(28, 11)) == []
+
+
+def test_versao_nova_com_outro_numero_prefere_a_mesma_data_com(env):
+    env.cvm.add(rep(0.3))
+    env.cvm.add(rep(0.31, pid="2", com=date(2026, 12, 30)))
+    env.go()
+    env.cvm.add(rep(0.31, pid="3", versao=2), at=em(23, 10))
+    sent = env.go(em(23, 11))
+    assert len(sent) == 1 and "Valor: R$ 0,30 → R$ 0,31" in sent[0] and "Data com" not in sent[0]

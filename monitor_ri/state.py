@@ -38,7 +38,8 @@ class RadarState:
     seen: list[str] = field(default_factory=list)
     proventos: dict[str, dict] = field(default_factory=dict)
     groups: dict[str, dict] = field(default_factory=dict)
-    attempts: dict[str, int] = field(default_factory=dict)
+    retry: list[str] = field(default_factory=list)  # downloads que falharam, do que espera há mais tempo ao mais recente
+    attempts: dict[str, list] = field(default_factory=dict)  # mensagem -> [falhas de envio, horário da última]
     unreadable: dict[str, int] = field(default_factory=dict)
 
 

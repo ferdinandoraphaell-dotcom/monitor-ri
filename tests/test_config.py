@@ -88,6 +88,14 @@ def test_minimos_do_radar():
 
 @pytest.mark.parametrize("nome", ["RADAR_MIN_PCT", "RADAR_MIN_VOLUME"])
 @pytest.mark.parametrize("valor", ["abc", "-1", "nan"])
-def test_minimos_do_radar_invalidos(nome, valor):
-    with pytest.raises(ConfigError, match=nome):
-        load_config(env_base(**{nome: valor}))
+def test_minimo_invalido_do_radar_usa_o_padrao_sem_parar_o_monitor(nome, valor, capsys):
+    c = load_config(env_base(**{nome: valor}))
+    assert (c.radar_min_pct, c.radar_min_volume) == (2.0, 5_000_000.0)
+    out = capsys.readouterr().out
+    assert nome in out and valor not in out
+
+
+def test_minimos_do_radar_no_formato_brasileiro():
+    c = load_config(env_base(RADAR_MIN_PCT="2,5%", RADAR_MIN_VOLUME="R$ 5.000.000,00"))
+    assert (c.radar_min_pct, c.radar_min_volume) == (2.5, 5_000_000.0)
+    assert load_config(env_base(RADAR_MIN_PCT="2.5")).radar_min_pct == 2.5

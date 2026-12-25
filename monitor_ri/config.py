@@ -1,3 +1,4 @@
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +44,18 @@ def _number(env: Mapping[str, str], name: str, default: float, limit: float = 10
     return value
 
 
+def _radar_number(env: Mapping[str, str], name: str, default: float, limit: float = 100) -> float:
+    """Aceita 2,5%, 5.000.000 e R$; valor inválido volta ao padrão, pois o radar não pode parar o monitor."""
+    text = env.get(name, "").replace("R$", "").replace("%", "").strip()
+    if re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", text):
+        text = text.replace(".", "")
+    try:
+        return _number({name: text}, name, default, limit)
+    except ConfigError:
+        print(f"aviso: {name} inválido, usando o valor padrão")
+        return default
+
+
 def load_config(env: Mapping[str, str]) -> Config:
     missing = [k for k in REQUIRED if not env.get(k, "").strip()]
     if missing:
@@ -62,6 +75,6 @@ def load_config(env: Mapping[str, str]) -> Config:
         healthcheck_url=env.get("HEALTHCHECK_URL", "").strip() or None,
         drop_day_pct=_number(env, "DROP_DAY_PCT", 4.0),
         drop_2d_pct=_number(env, "DROP_2D_PCT", 5.0),
-        radar_min_pct=_number(env, "RADAR_MIN_PCT", 2.0),
-        radar_min_volume=_number(env, "RADAR_MIN_VOLUME", 5_000_000.0, limit=float("inf")),
+        radar_min_pct=_radar_number(env, "RADAR_MIN_PCT", 2.0),
+        radar_min_volume=_radar_number(env, "RADAR_MIN_VOLUME", 5_000_000.0, limit=float("inf")),
     )

@@ -87,7 +87,7 @@ def test_ilegivel_sem_detalhes_na_mensagem(dados):
 
 @pytest.mark.parametrize("isin,ticker", [
     ("BRABCDACNOR0", "ABCD3"), ("BRABCDACNPR7", "ABCD4"), ("BRABCDACNPA3", "ABCD5"), ("BRABCDACNPB1", "ABCD6"),
-    ("BRABCDACNPC9", "ABCD7"), ("BRABCDCDAM15", "ABCD11"), ("BRABCDBDR004", None), ("BRABCDDBS077", None),
+    ("BRABCDACNPC9", "ABCD7"), ("BRABCDCDAM15", "ABCD11"), ("BRABCDUNT006", "ABCD11"), ("BRABCDBDR004", None), ("BRABCDDBS077", None),
     ("BRABCDA05OR2", None)])
 def test_ticker_do_isin(isin, ticker):
     assert ticker_from_isin(isin) == ticker

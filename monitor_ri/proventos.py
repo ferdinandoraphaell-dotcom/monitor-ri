@@ -63,7 +63,7 @@ def _date(text: str) -> date:
 
 def ticker_from_isin(isin: str) -> str | None:
     root, kind = isin[2:6], isin[6:11]
-    suffix = "11" if kind.startswith("CDAM") else _SUFFIX.get(kind)
+    suffix = "11" if kind.startswith(("CDAM", "UNT")) else _SUFFIX.get(kind)
     return root + suffix if suffix else None
 
 

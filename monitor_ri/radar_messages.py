@@ -29,7 +29,7 @@ def _block(op: Opportunity, today: date) -> list[str]:
     when = f"às {at:%H:%M}" if at.date() == today else f"(fechamento de {at:%d/%m})"
     share = f" ({_decimal(op.prior_rise_pct / op.pct * 100, 0)}% do provento)" if op.prior_rise_pct > 0 else ""
     lines = [f"Preço: R$ {_decimal(op.price, 2)} {when}",
-             f"Desde 3 pregões antes do anúncio: {_pct(op.prior_rise_pct)}{share}",
+             f"Desde 3 pregões antes do relatório: {_pct(op.prior_rise_pct)}{share}",
              f"Alvo ({_pct(op.pct)}): R$ {_decimal(op.target, 2)}"]
     if op.split:
         lines.append("⚠️ Houve desdobramento ou grupamento recente; os percentuais podem estar distorcidos.")

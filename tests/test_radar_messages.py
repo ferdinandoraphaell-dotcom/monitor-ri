@@ -24,7 +24,7 @@ Tipo: JCP · valor bruto, antes do imposto
 Comprar até: 28/12 · Pagamento: 12/01
 
 Preço: R$ 13,20 às 11:20
-Desde 3 pregões antes do anúncio: +2,1% (55% do provento)
+Desde 3 pregões antes do relatório: +2,1% (55% do provento)
 Alvo (+3,8%): R$ 13,70
 
 📄 Relatório: https://exemplo/doc"""
@@ -41,7 +41,7 @@ def test_preco_que_nao_e_de_hoje():
 @pytest.mark.parametrize("alta,texto", [(-1.5, "-1,5%"), (0.0, "+0,0%")])
 def test_sem_alta_nao_mostra_parte_do_provento(alta, texto):
     linha = fmt([replace(OP, prior_rise_pct=alta)]).splitlines()[5]
-    assert linha == f"Desde 3 pregões antes do anúncio: {texto}"
+    assert linha == f"Desde 3 pregões antes do relatório: {texto}"
 
 
 @pytest.mark.parametrize("pay,parc,texto", [
@@ -59,12 +59,12 @@ Comprar até: 28/12 · Pagamento: 12/01
 
 ABCD3
 Preço: R$ 13,20 às 11:20
-Desde 3 pregões antes do anúncio: +2,1% (55% do provento)
+Desde 3 pregões antes do relatório: +2,1% (55% do provento)
 Alvo (+3,8%): R$ 13,70
 
 ABCD4
 Preço: R$ 12,50 às 11:20
-Desde 3 pregões antes do anúncio: +2,1% (52% do provento)
+Desde 3 pregões antes do relatório: +2,1% (52% do provento)
 Alvo (+4,0%): R$ 13,00
 
 📄 Relatório: https://exemplo/doc"""

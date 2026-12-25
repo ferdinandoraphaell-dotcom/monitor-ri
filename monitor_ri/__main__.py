@@ -7,6 +7,7 @@ import requests
 
 from .alerts import run_alerts
 from .config import Config, ConfigError, load_config
+from .radar import run_radar
 from .run import TZ, run_once
 
 
@@ -29,7 +30,7 @@ def _real_alert_deps(cfg: Config):
 
 
 def main(env: Mapping[str, str] | None = None, make_deps: Callable | None = None, now: datetime | None = None,
-         make_alert_deps: Callable | None = None) -> int:
+         make_alert_deps: Callable | None = None, radar: Callable | None = None) -> int:
     try:
         cfg = load_config(os.environ if env is None else env)
     except ConfigError as e:
@@ -37,9 +38,9 @@ def main(env: Mapping[str, str] | None = None, make_deps: Callable | None = None
         return 2
     cvm, summarizer, sender = (make_deps or _real_deps)(cfg)
     if make_deps is None and make_alert_deps is None:
-        make_alert_deps = _real_alert_deps
+        make_alert_deps, radar = _real_alert_deps, run_radar
     now = now or datetime.now(TZ)
-    failed = False
+    failed, quotes = False, None
 
     def ping() -> None:
         if cfg.healthcheck_url:
@@ -60,6 +61,12 @@ def main(env: Mapping[str, str] | None = None, make_deps: Callable | None = None
     except Exception as e:  # noqa: BLE001 — último recurso: só o tipo, nunca a mensagem (pode ter dados)
         print(f"erro inesperado: {type(e).__name__}")
         return 1
+    if radar and quotes:  # por último, para não atrasar comunicados nem avisos de queda
+        try:
+            radar(cfg, cvm, quotes, summarizer, sender, now)
+        except Exception as e:  # noqa: BLE001
+            print(f"erro inesperado no radar: {type(e).__name__}")
+            failed = True
     # Linha constante de propósito: contagens com horário permitiriam deduzir a carteira (log é público).
     print("execução concluída")
     return 1 if failed else 0

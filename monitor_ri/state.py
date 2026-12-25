@@ -31,6 +31,17 @@ class AlertState:
     monthly_initialized: bool = False
 
 
+@dataclass
+class RadarState:
+    """Guarda tickers em claro: são proventos da bolsa inteira, não a lista do usuário."""
+    initialized: bool = False
+    seen: list[str] = field(default_factory=list)
+    proventos: dict[str, dict] = field(default_factory=dict)
+    groups: dict[str, dict] = field(default_factory=dict)
+    attempts: dict[str, int] = field(default_factory=dict)
+    unreadable: dict[str, int] = field(default_factory=dict)
+
+
 def doc_key(value: str, salt: str) -> str:
     return hmac.new(salt.encode(), value.encode(), hashlib.sha256).hexdigest()
 
@@ -51,7 +62,7 @@ def prune(state: State, keep: int = 5000) -> None:
     state.attempts = {k: v for k, v in state.attempts.items() if k not in seen}
 
 
-def load_state[T: (State, AlertState)](path: Path, cls: type[T] = State) -> T | None:
+def load_state[T: (State, AlertState, RadarState)](path: Path, cls: type[T] = State) -> T | None:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -65,7 +76,7 @@ def load_state[T: (State, AlertState)](path: Path, cls: type[T] = State) -> T | 
         return None
 
 
-def save_state(path: Path, state: State | AlertState) -> None:
+def save_state(path: Path, state: State | AlertState | RadarState) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")

@@ -41,6 +41,7 @@ class Report:
     announced: date
     last_day: date
     items: tuple[Item, ...]
+    approved: date  # aprovação do provento, em geral 1 a 4 dias antes do relatório
 
 
 @dataclass(frozen=True)
@@ -94,7 +95,7 @@ def _items(body: str, parcels: str) -> tuple[Item, ...]:
 
 
 def parse_text(text: str, delivered: datetime) -> Report:
-    days = re.search(rf"com Direitos\s+{_DATE}\s+({_DATE})", text)
+    days = re.search(rf"com Direitos\s+({_DATE})\s+({_DATE})", text)
     ident = re.search(rf"Data Envio\s+(\d+)\s+(\d+)\s+{_DATE}", text)
     table = re.search(r"Código ISIN.*?Data\s+Pagamento\s(.*?)(?:Parcelamento(.*)|$)", text, re.S)
     if not (days and ident and table):
@@ -102,7 +103,8 @@ def parse_text(text: str, delivered: datetime) -> Report:
     version = int(ident[2])
     original = re.search(rf"({_DATE})\s+\d{{6}}IPE", text)
     announced = delivered.astimezone(TZ).date() if version == 1 or not original else _date(original[1])
-    return Report(ident[1], version, announced, _date(days[1]), _items(table[1] + "\n", table[2] or ""))
+    return Report(ident[1], version, announced, _date(days[2]), _items(table[1] + "\n", table[2] or ""),
+                  _date(days[1]))
 
 
 def parse_report(pdf: bytes, delivered: datetime) -> Report:

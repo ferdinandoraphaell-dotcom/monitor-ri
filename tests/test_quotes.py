@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -33,6 +34,29 @@ def test_final_usa_a_minima():
     assert find_drop(recuperou, 4.0, 5.0) is None
     d = find_drop(recuperou, 4.0, 5.0, final=True)
     assert d.price == 95.0 and round(d.day_pct, 1) == -5.0 and d.final
+
+
+HOJE, ONTEM = date(2026, 12, 22), date(2026, 12, 21)
+
+
+def test_provento_de_hoje_sai_das_duas_variacoes():
+    d = find_drop(replace(q(price=90.0), dividends=((HOJE, 4.0),)), 4.0, 5.0)
+    assert (round(d.day_pct, 2), round(d.two_day_pct, 2)) == (-6.25, -6.25)
+
+
+def test_provento_de_ontem_sai_so_da_variacao_em_2_pregoes():
+    d = find_drop(replace(q(price=90.0), dividends=((ONTEM, 4.0),)), 4.0, 5.0)
+    assert (round(d.day_pct, 2), round(d.two_day_pct, 2)) == (-10.0, -6.25)
+
+
+def test_proventos_se_somam():
+    d = find_drop(replace(q(price=80.0), dividends=((ONTEM, 4.0), (HOJE, 6.0))), 4.0, 5.0)
+    assert (round(d.day_pct, 2), round(d.two_day_pct, 2)) == (-14.89, -11.11)
+
+
+@pytest.mark.parametrize("final", [False, True])
+def test_queda_que_e_so_provento_nao_avisa(final):
+    assert find_drop(replace(q(price=90.0), dividends=((HOJE, 10.0),)), 4.0, 5.0, final) is None
 
 
 def ts(d, h=10, m=0):
@@ -74,6 +98,11 @@ def test_eventos_so_da_janela():
     r = fetch(payload(ANTERIORES, events=eventos))
     assert r.dividends == ((date(2026, 12, 21), 2.1), (date(2026, 12, 22), 2.2))
     assert r.splits == (date(2026, 12, 22),)
+
+
+def test_provento_maior_que_o_fechamento_e_erro():
+    with pytest.raises(QuoteError):
+        fetch(payload(ANTERIORES, events={"dividends": {"x": {"amount": 10.0, "date": ts(22)}}}))
 
 
 def test_resposta_real():

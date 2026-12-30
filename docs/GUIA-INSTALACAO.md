@@ -107,6 +107,7 @@ Essa chave permite acionar, cancelar e desativar as execuções desse repositór
 
 - **Horário:** o preço é checado a cada ~10 minutos, das 10h às 18h30, e a cotação gratuita pode ter atraso. Depois das 18h30, uma última checagem usa a mínima do dia.
 - **A ação pode se recuperar:** o aviso sai na hora da queda. Na simulação com 7 ações, em quase metade dos casos a ação fechou acima do limite.
+- **Provento já descontado:** quando a ação perde o direito a um dividendo ou JCP, o preço cai mesmo sem má notícia. O aviso tira esse valor (bruto) da conta e mostra também a variação sem o desconto. Se a fonte demorar a registrar o provento, o desconto não acontece.
 - **Os dados são de meses anteriores:** as empresas informam as negociações à CVM só no mês seguinte. O aviso mostra até que mês os dados vão.
 - **Venda não prova pessimismo:** pode ser imposto, partilha ou necessidade pessoal. A CVM informa o grupo, não o nome da pessoa.
 - **Confira o formulário original antes de decidir:** em casos raros, o arquivo da CVM traz a mesma negociação repetida.

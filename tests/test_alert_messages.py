@@ -59,9 +59,21 @@ def test_outras_movimentacoes_so_quando_existem():
 
 def test_provento_e_desdobramento():
     q = replace(QUOTE, dividends=((date(2026, 12, 22), 1.187),), splits=(date(2026, 12, 21),))
-    linhas = format_drop(replace(DROP, quote=q), MOV).splitlines()
-    assert "ℹ️ Provento descontado em 22/12: R$ 1,19 por ação; parte da queda pode vir disso." in linhas
+    linhas = format_drop(replace(DROP, quote=q, day_pct=8.1, two_day_pct=6.3), MOV).splitlines()
+    assert linhas[0] == "📉 ABCD3 · +8,1% hoje · +6,3% em 2 pregões"
+    assert linhas[2:4] == ["ℹ️ Já descontado o provento de 22/12: R$ 1,19 por ação.",
+                           "Sem descontar: -4,2% hoje · -5,6% em 2 pregões"]
     assert "⚠️ Houve desdobramento ou grupamento em 21/12; a variação pode estar distorcida." in linhas
+
+
+def test_dois_proventos_uma_so_comparacao():
+    q = replace(QUOTE, dividends=((date(2026, 12, 21), 0.1), (date(2026, 12, 22), 0.2)))
+    texto = format_drop(replace(DROP, quote=q), MOV)
+    assert texto.count("Já descontado o provento") == 2 and texto.count("Sem descontar") == 1
+
+
+def test_sem_provento_nao_mostra_comparacao():
+    assert "Sem descontar" not in format_drop(DROP, MOV)
 
 
 @pytest.mark.parametrize("v,texto", [(850, "R$ 850"), (50_000, "R$ 50 mil"), (4_207_308.97, "R$ 4,2 mi"),

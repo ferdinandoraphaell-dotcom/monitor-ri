@@ -1,6 +1,6 @@
 from .message import MAX_LEN
 from .movements import Movements, Totals
-from .quotes import TZ, Drop
+from .quotes import TZ, Drop, variation
 
 _MONTHS = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
 
@@ -45,17 +45,22 @@ def _movements_lines(mov: Movements) -> list[str]:
                     f"📄 Formulário: {mov.form_url}"]
 
 
+def _variations(day: float, two_day: float) -> str:
+    return f"{_decimal(day, 1, sign=True)}% hoje · {_decimal(two_day, 1, sign=True)}% em 2 pregões"
+
+
 def format_drop(drop: Drop, mov: Movements | None) -> str:
     q = drop.quote
-    lines = [f"📉 {q.ticker} · {_decimal(drop.day_pct, 1, sign=True)}% hoje · "
-             f"{_decimal(drop.two_day_pct, 1, sign=True)}% em 2 pregões"]
+    lines = [f"📉 {q.ticker} · {_variations(drop.day_pct, drop.two_day_pct)}"]
     if drop.final:
         lines.append(f"Mínima do dia: R$ {_decimal(drop.price, 2)} · último preço: R$ {_decimal(q.price, 2)}")
     else:
         lines.append(f"R$ {_decimal(drop.price, 2)} às {q.at.astimezone(TZ):%H:%M}")
     for day, amount in q.dividends:
-        lines.append(f"ℹ️ Provento descontado em {day:%d/%m}: R$ {_decimal(amount, 2)} por ação; "
-                     "parte da queda pode vir disso.")
+        lines.append(f"ℹ️ Já descontado o provento de {day:%d/%m}: R$ {_decimal(amount, 2)} por ação.")
+    if q.dividends:
+        lines.append("Sem descontar: "
+                     + _variations(variation(drop.price, q.prev_close), variation(drop.price, q.prev2_close)))
     for day in q.splits:
         lines.append(f"⚠️ Houve desdobramento ou grupamento em {day:%d/%m}; a variação pode estar distorcida.")
     lines += _movements_lines(mov) if mov else ["", "Movimentações indisponíveis no momento."]

@@ -38,10 +38,17 @@ class Drop:
     final: bool
 
 
+def variation(price: float, base: float) -> float:
+    return (price / base - 1) * 100
+
+
 def find_drop(q: Quote, day_pct: float, two_day_pct: float, final: bool = False) -> Drop | None:
     price = min(q.low, q.price) if final else q.price
-    day = (price / q.prev_close - 1) * 100
-    two = (price / q.prev2_close - 1) * 100
+    # Como na B3: o provento sai do fechamento anterior, para a queda não incluir o que será pago ao acionista.
+    today = sum(amount for d, amount in q.dividends if d == q.at.astimezone(TZ).date())
+    window = sum(amount for _, amount in q.dividends)
+    day = variation(price, q.prev_close - today)
+    two = variation(price, q.prev2_close - window)
     if day <= -day_pct + _EPS or two <= -two_day_pct + _EPS:
         return Drop(quote=q, price=price, day_pct=day, two_day_pct=two, final=final)
     return None
@@ -82,7 +89,10 @@ class YahooClient:
             found = [(_day(e["date"]), e) for e in (events.get(kind) or {}).values()]
             return sorted(((d, e) for d, e in found if prev2_day < d <= at.date()), key=lambda x: x[0])
 
+        dividends = tuple((d, float(e["amount"])) for d, e in in_window("dividends"))
+        if sum(amount for _, amount in dividends) >= min(prev, prev2):
+            raise ValueError("provento maior que o fechamento")
         return Quote(ticker=ticker, price=float(meta["regularMarketPrice"]), low=float(meta["regularMarketDayLow"]),
                      at=at, prev_close=float(prev), prev2_close=float(prev2),
-                     dividends=tuple((d, float(e["amount"])) for d, e in in_window("dividends")),
+                     dividends=dividends,
                      splits=tuple(d for d, _ in in_window("splits")))

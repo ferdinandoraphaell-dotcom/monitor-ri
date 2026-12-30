@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from .models import Company, Document
+from .models import Company, Document, RawDocument
 
 RAD_URL = "https://www.rad.cvm.gov.br/ENET/frmConsultaExternaCVM.aspx/ListarDocumentos"
 B3_URL = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall/GetInitialCompanies/"
@@ -74,8 +74,7 @@ class CvmClient:
                 companies.append(Company(tickers=tuple(ts), name=info["companyName"], cvm_code=info["codeCVM"]))
         return companies, unknown
 
-    def list_documents(self, companies: list[Company], doc_types: list[str], since: datetime,
-                       until: datetime | None = None) -> list[Document]:
+    def _records(self, since: datetime, until: datetime | None) -> list[str]:
         until = until or datetime.now(TZ)
         body = {"dataDe": since.astimezone(TZ).strftime("%d/%m/%Y"),
                 "dataAte": until.astimezone(TZ).strftime("%d/%m/%Y"),
@@ -94,12 +93,21 @@ class CvmClient:
             dados = str(d.get("dados") or "")
         except (requests.RequestException, ValueError, KeyError, TypeError) as e:
             raise SourceError(f"falha ao consultar a CVM ({type(e).__name__})") from None
+        return dados.split("&*")
+
+    def list_documents(self, companies: list[Company], doc_types: list[str], since: datetime,
+                       until: datetime | None = None) -> list[Document]:
         by_code = {c.cvm_code: c for c in companies}
-        wanted = {_norm(t) for t in doc_types}
-        docs: dict[str, Document] = {}
-        for rec in dados.split("&*"):
+        return [Document(doc_id=r.doc_id, company=by_code[r.cvm_code], doc_type=r.doc_type, title=r.title,
+                         published_at=r.published_at, url=r.url, pdf_url=r.pdf_url)
+                for r in self.list_all(doc_types, since, until) if r.cvm_code in by_code]
+
+    def list_all(self, doc_types: list[str] | None, since: datetime, until: datetime | None = None) -> list[RawDocument]:
+        wanted = None if doc_types is None else {_norm(t) for t in doc_types}
+        docs: dict[str, RawDocument] = {}
+        for rec in self._records(since, until):
             try:
-                doc = self._parse(rec, by_code, wanted)
+                doc = self._parse(rec, wanted)
             except (ValueError, IndexError):  # registro malformado: ignora só ele
                 continue
             if doc and doc.published_at >= since:
@@ -107,12 +115,11 @@ class CvmClient:
         return sorted(docs.values(), key=lambda x: (x.published_at, x.doc_id))
 
     @staticmethod
-    def _parse(rec: str, by_code: dict[str, Company], wanted: set[str]) -> Document | None:
+    def _parse(rec: str, wanted: set[str] | None) -> RawDocument | None:
         f = rec.split("$&")
         if len(f) < 12:
             return None
-        company = by_code.get(_digits(f[0]))
-        if company is None or _norm(f[2]) not in wanted or f[7].strip() != "Ativo":
+        if (wanted is not None and _norm(f[2]) not in wanted) or f[7].strip() != "Ativo":
             return None
         m, when = _DOWNLOAD_RE.search(f[10]), _DATE_RE.search(f[6])
         if not m or not when:
@@ -121,12 +128,13 @@ class CvmClient:
         title = _clean(f[11]) or _clean(f[4]) or _clean(f[3]) or f[2].strip()
         if f[9].strip() == "RE":
             title += " (reapresentação)"
-        return Document(doc_id=protocolo, company=company, doc_type=f[2].strip(), title=title,
-                        published_at=datetime.strptime(when.group(1), "%d/%m/%Y %H:%M").replace(tzinfo=TZ),
-                        url=VIEW_URL.format(protocolo=protocolo),
-                        pdf_url=PDF_URL.format(seq=seq, versao=versao, protocolo=protocolo))
+        return RawDocument(doc_id=protocolo, cvm_code=_digits(f[0]), company_name=f[1].strip(), doc_type=f[2].strip(),
+                           title=title,
+                           published_at=datetime.strptime(when.group(1), "%d/%m/%Y %H:%M").replace(tzinfo=TZ),
+                           url=VIEW_URL.format(protocolo=protocolo),
+                           pdf_url=PDF_URL.format(seq=seq, versao=versao, protocolo=protocolo))
 
-    def download_pdf(self, doc: Document) -> bytes:
+    def download_pdf(self, doc: Document | RawDocument) -> bytes:
         try:
             r = self._session.get(doc.pdf_url, timeout=self._timeout * 2)
             r.raise_for_status()

@@ -14,6 +14,19 @@ class Company:
 
 
 @dataclass(frozen=True)
+class RawDocument:
+    """Documento de qualquer companhia, sem relação com a lista do usuário."""
+    doc_id: str
+    cvm_code: str
+    company_name: str
+    doc_type: str
+    title: str
+    published_at: datetime
+    url: str
+    pdf_url: str
+
+
+@dataclass(frozen=True)
 class Document:
     doc_id: str
     company: Company

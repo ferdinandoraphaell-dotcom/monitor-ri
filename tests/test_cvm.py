@@ -154,3 +154,27 @@ def test_registro_com_data_invalida_e_ignorado():
     responses.post(RAD_URL, json=data)
     docs = CvmClient().list_documents([B3SA], DEFAULT_DOC_TYPES, since=SINCE, until=UNTIL)
     assert [d.doc_id for d in docs] == ["1599890"]
+
+
+def test_list_all_traz_todas_as_empresas(cvm_mock):
+    docs = CvmClient().list_all(["Fato Relevante"], since=SINCE, until=UNTIL)
+    assert len({d.cvm_code for d in docs}) > 1 and {d.doc_type for d in docs} == {"Fato Relevante"}
+    d = next(d for d in docs if d.doc_id == "1599889")
+    assert (d.cvm_code, d.title) == ("21610", "Guidance 2027 (reapresentação)") and "B3" in d.company_name
+    assert CvmClient().download_pdf(d).startswith(b"%PDF")
+
+
+def test_list_all_sem_filtro_de_tipo(cvm_mock):
+    todos = CvmClient().list_all(None, since=SINCE, until=UNTIL)
+    assert len({d.doc_type for d in todos}) > 3
+    assert all(SINCE <= d.published_at for d in todos)
+
+
+def test_list_all_so_ativos():
+    def reg(status, n):
+        return "$&".join(["00951-2", "X", "Fato Relevante", "", "", "", "11/12/2026 20:24", status, "1", "AP",
+                          f"OpenDownloadDocumentos('1','1','{n}','IPE')", "Assunto"])
+    with responses.RequestsMock() as rs:
+        rs.post(RAD_URL, json={"d": {"temErro": False, "dados": "&*".join(
+            [reg("Ativo", 1), reg("Inativo", 2), reg("Cancelado", 3)])}})
+        assert [d.doc_id for d in CvmClient().list_all(None, since=SINCE, until=UNTIL)] == ["1"]

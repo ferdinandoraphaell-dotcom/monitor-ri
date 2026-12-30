@@ -1,6 +1,7 @@
 import base64
 from types import SimpleNamespace
 
+import pytest
 from helpers import doc
 
 from monitor_ri.summarize import MAX_PDF_BYTES, MODEL, Summarizer
@@ -58,3 +59,16 @@ def test_resposta_cortada_vira_none():
     fake = FakeAnthropic(reply="• Dividendos de R$ 1,2")
     fake.stop_reason = "max_tokens"
     assert Summarizer(fake).summarize(b"%PDF", doc()) is None
+
+
+@pytest.mark.parametrize("resposta,tipo", [
+    ("dividendo", "dividendo"), ("JCP", "JCP"), (" jcp.\n", "JCP"), ("Dividendo e JCP", "dividendo e JCP"),
+    ("indefinido", None), ("O valor é JCP", None), ("", None)])
+def test_tipo_do_provento(resposta, tipo):
+    fake = FakeAnthropic(reply=resposta)
+    assert Summarizer(fake).classify_provento(b"%PDF", 0.5) == tipo
+    assert "0,5" in fake.last_call["messages"][0]["content"][1]["text"]
+
+
+def test_tipo_do_provento_com_erro():
+    assert Summarizer(FakeAnthropic(raises=RuntimeError("x"))).classify_provento(b"%PDF", 0.5) is None

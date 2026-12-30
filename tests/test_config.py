@@ -77,3 +77,25 @@ def test_limite_de_queda_em_2_pregoes():
 def test_limite_de_queda_invalido(valor):
     with pytest.raises(ConfigError, match="DROP_DAY_PCT"):
         load_config(env_base(DROP_DAY_PCT=valor))
+
+
+def test_minimos_do_radar():
+    padrao = load_config(env_base())
+    assert (padrao.radar_min_pct, padrao.radar_min_volume) == (2.0, 5_000_000.0)
+    c = load_config(env_base(RADAR_MIN_PCT="2,5", RADAR_MIN_VOLUME="1000000"))
+    assert (c.radar_min_pct, c.radar_min_volume) == (2.5, 1_000_000.0)
+
+
+@pytest.mark.parametrize("nome", ["RADAR_MIN_PCT", "RADAR_MIN_VOLUME"])
+@pytest.mark.parametrize("valor", ["abc", "-1", "nan"])
+def test_minimo_invalido_do_radar_usa_o_padrao_sem_parar_o_monitor(nome, valor, capsys):
+    c = load_config(env_base(**{nome: valor}))
+    assert (c.radar_min_pct, c.radar_min_volume) == (2.0, 5_000_000.0)
+    out = capsys.readouterr().out
+    assert nome in out and valor not in out
+
+
+def test_minimos_do_radar_no_formato_brasileiro():
+    c = load_config(env_base(RADAR_MIN_PCT="2,5%", RADAR_MIN_VOLUME="R$ 5.000.000,00"))
+    assert (c.radar_min_pct, c.radar_min_volume) == (2.5, 5_000_000.0)
+    assert load_config(env_base(RADAR_MIN_PCT="2.5")).radar_min_pct == 2.5

@@ -15,6 +15,14 @@ PROMPT = (
     "Responda apenas com os tópicos."
 )
 
+KINDS = {"dividendo": "dividendo", "jcp": "JCP", "dividendo e jcp": "dividendo e JCP"}
+KIND_PROMPT = (
+    "Este documento de uma companhia aberta pode anunciar um provento de R$ {value} bruto por ação "
+    "(esse valor pode ser a soma de mais de um provento).\n"
+    "Esse provento é dividendo ou juros sobre capital próprio (JCP)? Use apenas o que está escrito no documento.\n"
+    "Responda só com uma destas opções: dividendo | JCP | dividendo e JCP | indefinido"
+)
+
 
 class Summarizer:
     def __init__(self, client):
@@ -25,6 +33,16 @@ class Summarizer:
             return None
         prompt = PROMPT.format(name=doc.company.name, label=doc.company.label, doc_type=doc.doc_type,
                                title=doc.title)
+        return self._ask(pdf, prompt)
+
+    def classify_provento(self, pdf: bytes, value: float) -> str | None:
+        """Só o tipo do provento; valores e datas nunca vêm da IA."""
+        if len(pdf) > MAX_PDF_BYTES:
+            return None
+        answer = self._ask(pdf, KIND_PROMPT.format(value=f"{value:.11f}".rstrip("0").rstrip(".").replace(".", ",")))
+        return KINDS.get((answer or "").strip(" .\n").lower())
+
+    def _ask(self, pdf: bytes, prompt: str) -> str | None:
         try:
             resp = self._client.messages.create(
                 model=MODEL,
